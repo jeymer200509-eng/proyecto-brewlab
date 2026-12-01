@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(pageTitle)">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title th:text="${pageTitle != null ? pageTitle : 'BrewLab — Sprint 1'}">BrewLab — Sprint 1</title>
+  <link rel="stylesheet" th:href="@{/assets/css/brewlab.css}">
+  <link rel="stylesheet" th:href="@{/assets/css/scientific-immersion.css}">
+  <link rel="stylesheet" th:href="@{/assets/css/modules.css}">
+</head>
+<body>
+
+<header th:fragment="labHeader(activeNav)" class="lab-header">
+  <div class="lab-masthead">
+    <a class="lab-brand" th:href="@{/app/inicio}" aria-label="BrewLab, Panel de Laboratorio">
+      <svg viewBox="0 0 36 40" aria-hidden="true">
+        <path d="M12 3h12M15 3v12L5 32q-2 5 4 5h18q6 0 4-5L21 15V3M10 27h16M14 21h8"/>
+      </svg>
+      <span>BrewLab<span class="brand-caption">SCIENTIFIC IMMERSION</span></span>
+    </a>
+    <span class="lab-edition">CAFÉ DE ESPECIALIDAD / LABORATORIO DIGITAL</span>
+    <details class="lab-account" th:if="${currentUser != null}">
+      <summary>
+        <span class="account-initial" th:text="${currentUser.initial}">U</span>
+        <span class="account-name" th:text="${currentUser.displayName}">Usuario</span>
+        <span aria-hidden="true">⌄</span>
+      </summary>
+      <div class="account-menu">
+        <div style="padding:.4rem .75rem .65rem; border-bottom:1px solid var(--line); margin-bottom:.4rem;">
+          <div style="font-size:.78rem; color:var(--frost);" th:text="${currentUser.email}">correo@brewlab.co</div>
+          <div class="eyebrow ion" style="font-size:.6rem; margin-top:.15rem;" th:text="${currentUser.roleLabel}">Perfil</div>
+        </div>
+        <a th:if="${currentUser.admin}" th:href="@{/app/admin/usuarios}">Cuentas y perfiles (Admin)</a>
+        <form method="post" th:action="@{/auth/salir}">
+          <button type="submit" class="btn text-button">Cerrar sesión</button>
+        </form>
+      </div>
+    </details>
+  </div>
+
+  <nav class="lab-nav" aria-label="Secciones del laboratorio">
+    <a class="nav-link"
+       th:attr="aria-current=${activeNav == 'inicio' ? 'page' : null}"
+       th:href="@{/app/inicio}">Panel de laboratorio</a>
+    <a class="nav-link"
+       th:attr="aria-current=${activeNav == 'cafes' ? 'page' : null}"
+       th:href="@{/app/cafes}">Cafés</a>
+    <a class="nav-link"
+       th:attr="aria-current=${activeNav == 'equipos' ? 'page' : null}"
+       th:href="@{/app/equipos}">Equipos y agua</a>
+    <a class="nav-link"
+       th:if="${currentUser != null and currentUser.admin}"
+       th:attr="aria-current=${activeNav == 'admin-usuarios' ? 'page' : null}"
+       th:href="@{/app/admin/usuarios}">Cuentas y perfiles</a>
+  </nav>
+</header>
+
+<div th:fragment="flashBanner" th:if="${flashMessage != null}"
+     class="lab-notice"
+     th:classappend="${flashType == 'error' ? ' lab-notice-error' : ''}"
+     role="status"
+     th:text="${flashMessage}">Mensaje</div>
+
+<header th:fragment="moduleHeading(moduleKicker, pageHeading, moduleDescription, moduleAnchor, moduleAction)"
+        class="module-heading">
+  <div>
+    <span class="eyebrow ion" th:text="${moduleKicker}">BREWLAB / ESTACIÓN DE TRABAJO</span>
+    <h1 th:text="${pageHeading}">Módulo</h1>
+    <p th:text="${moduleDescription}">Descripción</p>
+  </div>
+  <a th:if="${moduleAnchor != null}" class="btn btn-secondary" th:href="'#' + ${moduleAnchor}">
+    <span th:text="${moduleAction}">Acción</span> <span aria-hidden="true">↘</span>
+  </a>
+</header>
+
+<footer th:fragment="labFooter" class="lab-footer">
+  <span>BREWLAB <span aria-hidden="true">/</span> SPRINT 1 · PRECISIÓN EN CADA EXTRACCIÓN</span>
+  <a th:href="@{/app/cafes}">Archivo de muestras <span aria-hidden="true">↗</span></a>
+</footer>
+
+<th:block th:fragment="scripts">
+  <script th:src="@{/assets/js/brewlab.js}" defer></script>
+</th:block>
+
+</body>
+</html>

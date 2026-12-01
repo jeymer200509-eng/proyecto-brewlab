@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body class="immersion module-inicio">
+<a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+<header th:replace="~{fragments/layout :: labHeader('inicio')}"></header>
+
+<main id="contenido-principal" class="lab-main">
+  <div th:replace="~{fragments/layout :: flashBanner}"></div>
+
+  <div class="workspace-heading">
+    <span class="eyebrow">ESTACIÓN 01 / CONTROL DEL LABORATORIO · VERSIÓN FINAL v1.0.0</span>
+    <span class="reference-date">Fecha de referencia <strong th:text="${todayFormatted}">hoy</strong></span>
+  </div>
+
+  <div class="control-desk">
+    <section class="brew-station" aria-labelledby="station-heading">
+      <div class="station-copy">
+        <span class="eyebrow ion">OBSERVAR. EXTRAER. EVALUAR. COMPARAR.</span>
+        <h1 id="station-heading">Cada café,<br>un descubrimiento.</h1>
+        <p class="station-intro">Ciclo completo del laboratorio: origine su muestra, prepare con protocolo guiado, evalúe sensorialmente con rueda propia y compare sus resultados.</p>
+      </div>
+
+      <figure class="extraction-figure">
+        <svg class="extraction-diagram" viewBox="0 0 480 470" role="img" aria-labelledby="extraction-title extraction-desc">
+          <title id="extraction-title">Esquema de extracción por filtrado</title>
+          <desc id="extraction-desc">Ilustración de un filtro cónico sobre un recipiente. No representa mediciones ni el progreso de una sesión.</desc>
+          <defs>
+            <linearGradient id="filter-metal" x1="0" x2="1"><stop stop-color="#203039"/><stop offset=".45" stop-color="#52646c" stop-opacity=".5"/><stop offset=".7" stop-color="#112027"/><stop offset="1" stop-color="#52636a"/></linearGradient>
+            <linearGradient id="vessel-glass" x1="0" x2="1"><stop stop-color="#92dbe0" stop-opacity=".13"/><stop offset=".5" stop-color="#92dbe0" stop-opacity=".02"/><stop offset="1" stop-color="#92dbe0" stop-opacity=".17"/></linearGradient>
+            <linearGradient id="coffee-liquid" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c68a52" stop-opacity=".65"/><stop offset="1" stop-color="#764226" stop-opacity=".14"/></linearGradient>
+          </defs>
+          <g fill="none" stroke="#36515c" stroke-width="1">
+            <ellipse cx="240" cy="245" rx="185" ry="169" stroke-dasharray="2 9"/>
+            <ellipse cx="240" cy="245" rx="163" ry="150" opacity=".45"/>
+            <path d="M240 36v37M240 416v24M35 245h33M412 245h33M96 91l17 17M369 387l17 17"/>
+            <path d="M103 167H55v-32M345 290h70v36M183 359h-65v27"/>
+          </g>
+          <g font-family="monospace" font-size="10" fill="#a3b3bc" letter-spacing="2">
+            <text x="36" y="124">FILTRO</text>
+            <text x="369" y="344">EXTRACCIÓN</text>
+            <text x="64" y="407">RECOLECCIÓN</text>
+          </g>
+          <ellipse cx="240" cy="399" rx="105" ry="13" fill="#000" opacity=".35"/>
+          <path d="M196 280L176 367Q175 391 240 393Q305 391 304 367L284 280Z" fill="url(#vessel-glass)" stroke="#66858c"/>
+          <path d="M294 305Q342 305 328 344Q321 358 302 355" fill="none" stroke="#66858c" stroke-width="3"/>
+          <path d="M184 347Q240 358 296 347L301 369Q298 388 240 388Q182 388 180 369Z" fill="url(#coffee-liquid)"/>
+          <ellipse cx="240" cy="347" rx="56" ry="9" fill="#ae7748" opacity=".3"/>
+          <path d="M191 360v12M190 330h12M195 307h12" stroke="#a5c2c8" opacity=".5"/>
+          <ellipse cx="240" cy="280" rx="44" ry="10" fill="#14232a" stroke="#66858c"/>
+          <path d="M130 145L214 258Q240 277 266 258L350 145Z" fill="url(#filter-metal)" stroke="#8eafb7" stroke-width="1.2"/>
+          <g fill="none" stroke="#8eafb7" opacity=".38">
+            <path d="M149 150l75 102M179 151l51 103M209 151l28 105M240 153v105M271 151l-28 105M301 151l-51 103M331 150l-75 102"/>
+          </g>
+          <ellipse cx="240" cy="145" rx="110" ry="26" fill="#1a2b32" stroke="#b1cbd0" stroke-width="1.5"/>
+          <ellipse cx="240" cy="143" rx="96" ry="18" fill="#34291f" stroke="#8c6449"/>
+          <ellipse cx="240" cy="139" rx="81" ry="10" fill="#ae8058" opacity=".16"/>
+          <path d="M240 93v33" stroke="#85e4e8" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="240" cy="83" r="3" fill="#85e4e8"/>
+          <path d="M240 265v37" stroke="#edb17c" stroke-dasharray="3 7" stroke-width="2"/>
+          <circle cx="240" cy="315" r="3" fill="#edb17c"/>
+        </svg>
+        <figcaption>ESTUDIO DE EXTRACCIÓN <span>/</span> ESQUEMA ILUSTRATIVO</figcaption>
+      </figure>
+
+      <div class="session-console" th:if="${activeSession != null}">
+        <div class="session-heading">
+          <span class="eyebrow copper">SESIÓN EN PROGRESO DETECTADA</span>
+          <span class="session-state" th:text="${activeSession.statusLabel}">En curso</span>
+        </div>
+        <h2 th:text="${activeSession.plannedRecipeName}">Receta activa</h2>
+        <p th:text="${activeSession.plannedMethod + ' · Previsto ' + activeSession.plannedDoseDisplay + ' / ' + activeSession.plannedWaterDisplay + ' (' + activeSession.plannedRatioDisplay + ')'}">Detalles</p>
+        <a class="btn btn-copper" th:href="@{/app/preparacion(sessionId=${activeSession.id})}">Retomar cronómetro <span aria-hidden="true">↗</span></a>
+        <a class="quiet-link" th:href="@{/app/catacion}">Ir a Sensory Lab <span aria-hidden="true">→</span></a>
+      </div>
+
+      <div class="session-console" th:unless="${activeSession != null}">
+        <div class="session-heading">
+          <span class="eyebrow copper">LABORATORIO COMPLETO · v1.0.0</span>
+          <span class="session-state" th:text="${'Perfil: ' + currentUser.roleCode}">Perfil: USUARIO</span>
+        </div>
+        <h2>De la preparación<br>al perfil sensorial.</h2>
+        <p>Ejecute una extracción guiada, evalúe la taza con nuestra rueda sensorial original y compare dos preparaciones del mismo café.</p>
+        <a class="btn btn-copper" th:href="@{/app/catacion}">Abrir Sensory Lab <span aria-hidden="true">↗</span></a>
+        <a class="quiet-link" th:href="@{/app/analisis}">Comparar sesiones en Análisis <span aria-hidden="true">→</span></a>
+      </div>
+
+      <div class="station-footnote">
+        <span class="instrument-cross" aria-hidden="true">+</span>
+        <span th:text="${'Base de datos: ' + dbEngineLabel + ' · ' + schemaLabel + '.'}">PostgreSQL externo</span>
+      </div>
+    </section>
+
+    <aside class="lab-register" aria-labelledby="register-heading">
+      <div class="register-heading">
+        <span class="eyebrow">REGISTRO DEL LABORATORIO</span>
+        <h2 id="register-heading">Su trabajo,<br>en perspectiva.</h2>
+        <p>Totales registrados en su cuenta.</p>
+      </div>
+      <dl class="register-readings">
+        <div class="reading-emphasis">
+          <dt>Evaluaciones sensoriales</dt>
+          <dd th:text="${dashboardStats != null ? dashboardStats.get('assessmentsCount') : '—'}">0</dd>
+        </div>
+        <div>
+          <dt>Preparaciones</dt>
+          <dd th:text="${dashboardStats != null ? dashboardStats.get('sessionsCount') : '—'}">0</dd>
+        </div>
+        <div>
+          <dt>Recetas y protocolos</dt>
+          <dd th:text="${dashboardStats != null ? dashboardStats.get('recipesCount') : '—'}">0</dd>
+        </div>
+        <div>
+          <dt>Lotes de café</dt>
+          <dd th:text="${dashboardStats != null ? dashboardStats.get('coffeeLotsCount') : '—'}">0</dd>
+        </div>
+        <div>
+          <dt>Lotes de tostión</dt>
+          <dd th:text="${dashboardStats != null ? dashboardStats.get('roastBatchesCount') : '—'}">0</dd>
+        </div>
+        <div>
+          <dt>Equipos / Agua</dt>
+          <dd th:text="${dashboardStats != null ? (dashboardStats.get('equipmentCount') + ' / ' + dashboardStats.get('waterProfilesCount')) : '—'}">0</dd>
+        </div>
+        <div th:if="${currentUser.admin and adminSummary != null}">
+          <dt>Cuentas (activas / total)</dt>
+          <dd th:text="${adminSummary.get('activeUsers') + ' / ' + adminSummary.get('totalUsers')}">0</dd>
+        </div>
+      </dl>
+      <a th:if="${currentUser.admin}" class="register-link" th:href="@{/app/admin/estado}">
+        <span>Estado del sistema<br><small>Diagnóstico global y cuentas de prueba (HU-20)</small></span>
+        <span aria-hidden="true">↗</span>
+      </a>
+      <a th:unless="${currentUser.admin}" class="register-link" th:href="@{/app/ficha}">
+        <span>Ficha consolidada<br><small>Café, receta, preparación y catación (HU-19)</small></span>
+        <span aria-hidden="true">↗</span>
+      </a>
+      <p class="register-note">Persistencia en PostgreSQL 15 externo, aislamiento por cuenta y sesión JWT en cookie HttpOnly.</p>
+    </aside>
+  </div>
+
+  <section class="research-path" aria-labelledby="path-heading">
+    <div class="path-heading">
+      <h2 id="path-heading">Ciclo completo de BrewLab v1.0.0</h2>
+      <span class="eyebrow">ALCANCE FINAL · HU-01 A HU-20</span>
+    </div>
+    <div class="path-steps">
+      <a class="path-step" th:href="@{/app/cafes}">
+        <span class="step-number">01 / ORIGEN Y RECETAS</span>
+        <h3>Cafés, equipos y protocolos <span aria-hidden="true">↗</span></h3>
+        <p>Trazabilidad de lotes, edad desde tostión, catálogo de métodos y pasos de vertido.</p>
+      </a>
+      <a class="path-step" th:href="@{/app/preparacion}">
+        <span class="step-number">02 / PREPARACIÓN GUIADA</span>
+        <h3>Cronómetro e historial <span aria-hidden="true">↗</span></h3>
+        <p>Ejecución paso a paso por marcas temporales, datos reales e historial filtrable.</p>
+      </a>
+      <a class="path-step" th:href="@{/app/catacion}">
+        <span class="step-number">03 / SENSORY LAB</span>
+        <h3>Catación y rueda propia <span aria-hidden="true">↗</span></h3>
+        <p>Atributos descriptivos, preferencia afectiva separada y explorador jerárquico brewlab-v1.0.</p>
+      </a>
+      <a class="path-step" th:href="@{/app/analisis}">
+        <span class="step-number">04 / ANALÍTICA Y FICHA</span>
+        <h3>Gráficos y comparación <span aria-hidden="true">↗</span></h3>
+        <p>Radar SVG, comparador de dos preparaciones con advertencias metodológicas y ficha consolidada.</p>
+      </a>
+    </div>
+  </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: labFooter}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title th:text="${pageTitle}">BrewLab — Laboratorio Digital de Café de Especialidad</title>
+  <link rel="stylesheet" th:href="@{/assets/css/brewlab.css}">
+  <link rel="stylesheet" th:href="@{/assets/css/scientific-immersion.css}">
+  <link rel="stylesheet" th:href="@{/assets/css/landing.css}">
+</head>
+<body class="landing-body">
+<a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+
+<div class="landing-nav-wrap">
+  <header class="landing-nav">
+    <a class="lab-brand" th:href="@{/}" aria-label="BrewLab Inicio">
+      <svg viewBox="0 0 36 40" aria-hidden="true">
+        <path d="M12 3h12M15 3v12L5 32q-2 5 4 5h18q6 0 4-5L21 15V3M10 27h16M14 21h8"/>
+      </svg>
+      <span>BrewLab<span class="brand-caption">SCIENTIFIC IMMERSION · v1.0.0</span></span>
+    </a>
+
+    <nav class="landing-links" aria-label="Navegación de portada">
+      <a href="#ciclo">Ciclo científico</a>
+      <a href="#modulos">Módulos</a>
+      <a href="#garantias">Rigor de datos</a>
+      <a href="#arquitectura">Arquitectura</a>
+    </nav>
+
+    <div class="landing-actions">
+      <th:block th:if="${currentUser != null}">
+        <a class="landing-btn-primary" th:href="@{/app/inicio}">Ir a mi laboratorio <span aria-hidden="true">↗</span></a>
+      </th:block>
+      <th:block th:unless="${currentUser != null}">
+        <a class="landing-btn-secondary" th:href="@{/auth/login}">Iniciar sesión</a>
+        <a class="landing-btn-primary" th:href="@{/auth/registro}">Crear cuenta <span aria-hidden="true">→</span></a>
+      </th:block>
+    </div>
+  </header>
+</div>
+
+<main id="contenido-principal" class="landing-main">
+  <!-- HERO -->
+  <section class="landing-hero" aria-labelledby="hero-title">
+    <div>
+      <span class="eyebrow ion">LABORATORIO DIGITAL DE CAFÉ DE ESPECIALIDAD · VERSIÓN FINAL 1.0.0</span>
+      <h1 id="hero-title">Cada taza,<br>un experimento <em>reproducible</em>.</h1>
+      <p class="landing-lead">
+        BrewLab conecta la trazabilidad del origen y el tueste, el diseño determinista de recetas,
+        la preparación guiada con cronómetro en tiempo real, la evaluación sensorial con rueda propia
+        y la comparación honesta de sesiones para fundamentar cada mejora.
+      </p>
+
+      <div class="landing-cta-row">
+        <a th:if="${currentUser != null}" class="landing-btn-primary" th:href="@{/app/inicio}">
+          Entrar a mi estación de trabajo <span aria-hidden="true">↗</span>
+        </a>
+        <a th:unless="${currentUser != null}" class="landing-btn-primary" th:href="@{/auth/login}">
+          Entrar al laboratorio <span aria-hidden="true">↗</span>
+        </a>
+        <a th:unless="${currentUser != null}" class="landing-btn-secondary" th:href="@{/auth/registro}">
+          Crear cuenta gratuita
+        </a>
+        <a class="landing-btn-secondary" href="#ciclo">Explorar el ciclo ↓</a>
+      </div>
+
+      <div class="landing-metrics" aria-label="Indicadores del sistema">
+        <div>
+          <span class="landing-metric-val">6 etapas</span>
+          <span class="landing-metric-lbl">Del origen a la comparación</span>
+        </div>
+        <div>
+          <span class="landing-metric-val" th:text="${methodsCount + ' métodos'}">7 métodos</span>
+          <span class="landing-metric-lbl">Catálogo base editable</span>
+        </div>
+        <div>
+          <span class="landing-metric-val" th:text="${descriptorsCount + '+'}">34+</span>
+          <span class="landing-metric-lbl">Descriptores propios v1.0</span>
+        </div>
+        <div>
+          <span class="landing-metric-val">PostgreSQL 15</span>
+          <span class="landing-metric-lbl">Servidor externo desacoplado</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIAGRAMA TÉCNICO COMBINADO: EXTRACCIÓN + RUEDA SENSORIAL PROPIA -->
+    <aside class="landing-instrument-card" aria-label="Esquema ilustrativo de laboratorio">
+      <div class="landing-instrument-bar">
+        <span class="eyebrow ion">ESTACIÓN INTEGRADA / EXTRACCIÓN + CATACIÓN</span>
+        <span class="eyebrow copper">ESQUEMA ILUSTRATIVO</span>
+      </div>
+
+      <svg viewBox="0 0 520 340" style="width:100%; height:auto; display:block;" role="img"
+           aria-labelledby="landing-svg-title landing-svg-desc">
+        <title id="landing-svg-title">Diagrama técnico de BrewLab</title>
+        <desc id="landing-svg-desc">Esquema de filtrado cónico conectado a una rueda sensorial concéntrica original de BrewLab.</desc>
+        <defs>
+          <linearGradient id="l-filter" x1="0" x2="1"><stop stop-color="#1d2f38"/><stop offset=".5" stop-color="#4e6670" stop-opacity=".55"/><stop offset="1" stop-color="#15242b"/></linearGradient>
+          <linearGradient id="l-liquid" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#edb17c" stop-opacity=".75"/><stop offset="1" stop-color="#764226" stop-opacity=".18"/></linearGradient>
+        </defs>
+
+        <!-- Cuadrícula instrumental sutil -->
+        <g stroke="#263740" stroke-width="0.8" fill="none">
+          <line x1="260" y1="18" x2="260" y2="322" stroke-dasharray="3 6"/>
+          <circle cx="135" cy="170" r="108" stroke-dasharray="2 7"/>
+          <circle cx="385" cy="170" r="108" stroke-dasharray="2 7"/>
+        </g>
+
+        <!-- Lado izquierdo: Filtrado cónico -->
+        <g transform="translate(15, 10)">
+          <path d="M52 78 L108 158 Q120 172 132 158 L188 78 Z" fill="url(#l-filter)" stroke="#85e4e8" stroke-width="1.3"/>
+          <ellipse cx="120" cy="78" rx="68" ry="15" fill="#18272e" stroke="#a9c5cc" stroke-width="1.3"/>
+          <ellipse cx="120" cy="77" rx="56" ry="10" fill="#3a281c" stroke="#edb17c" stroke-width="0.9"/>
+          <path d="M120 34 v36" stroke="#85e4e8" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="120" cy="26" r="3" fill="#85e4e8"/>
+          <path d="M120 165 v36" stroke="#edb17c" stroke-width="2" stroke-dasharray="3 5"/>
+          <path d="M88 200 L72 268 Q71 286 120 288 Q169 286 168 268 L152 200 Z" fill="rgba(133,228,232,0.08)" stroke="#6c8b93" stroke-width="1.2"/>
+          <path d="M79 246 Q120 256 161 246 L165 268 Q162 284 120 284 Q78 284 75 268 Z" fill="url(#l-liquid)"/>
+          <text x="120" y="314" text-anchor="middle" font-family="monospace" font-size="10" fill="#85e4e8" letter-spacing="2">01 · PROTOCOLO + CRONÓMETRO</text>
+        </g>
+
+        <!-- Flecha conectora central -->
+        <path d="M232 170 H286" stroke="#edb17c" stroke-width="1.6" stroke-dasharray="4 4"/>
+        <polygon points="288,170 280,165 280,175" fill="#edb17c"/>
+
+        <!-- Lado derecho: Rueda sensorial concéntrica original + perfil radar -->
+        <g transform="translate(385, 170)">
+          <circle r="92" fill="none" stroke="#34454f" stroke-width="1"/>
+          <circle r="66" fill="none" stroke="#34454f" stroke-width="1"/>
+          <circle r="40" fill="none" stroke="#34454f" stroke-width="1"/>
+          <g stroke="#34454f" stroke-width="0.9">
+            <line x1="0" y1="-92" x2="0" y2="92"/>
+            <line x1="-92" y1="0" x2="92" y2="0"/>
+            <line x1="-65" y1="-65" x2="65" y2="65"/>
+            <line x1="65" y1="-65" x2="-65" y2="65"/>
+          </g>
+          <!-- Polígono Sesión A (Cobre) -->
+          <polygon points="0,-74 52,-52 72,0 44,44 0,32 -40,40 -62,0 -50,-50"
+                   fill="rgba(237,177,124,0.22)" stroke="#edb17c" stroke-width="2"/>
+          <!-- Polígono Sesión B (Ion) -->
+          <polygon points="0,-82 60,-60 62,0 60,60 0,38 -52,52 -74,0 -58,-58"
+                   fill="rgba(133,228,232,0.18)" stroke="#85e4e8" stroke-width="2"/>
+          <circle cx="0" cy="-82" r="3.5" fill="#85e4e8"/>
+          <circle cx="60" cy="60" r="3.5" fill="#85e4e8"/>
+          <circle cx="72" cy="0" r="3.5" fill="#edb17c"/>
+          <text x="0" y="154" text-anchor="middle" font-family="monospace" font-size="10" fill="#edb17c" letter-spacing="2">02 · PERFIL SENSORIAL + COMPARADOR</text>
+        </g>
+      </svg>
+
+      <div class="landing-readout-grid">
+        <div class="landing-readout">
+          <small>RATIO DETERMINISTA</small>
+          <strong>1:16,7 <span style="font-size:.75rem; color:var(--muted); font-weight:400;">(250÷15 g)</span></strong>
+        </div>
+        <div class="landing-readout">
+          <small>CRONÓMETRO REAL</small>
+          <strong style="color:var(--ion);">03:02 <span style="font-size:.75rem; color:var(--muted); font-weight:400;">timestamps</span></strong>
+        </div>
+        <div class="landing-readout">
+          <small>TAXONOMÍA PROPIA</small>
+          <strong style="color:var(--copper);">brewlab-v1.0</strong>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- CICLO CIENTÍFICO DE 6 ETAPAS -->
+  <section class="landing-section" id="ciclo" aria-labelledby="cycle-title">
+    <div class="landing-section-head">
+      <div>
+        <span class="eyebrow ion">METODOLOGÍA DEL PRODUCTO</span>
+        <h2 id="cycle-title">El ciclo completo de aprendizaje en taza.</h2>
+      </div>
+      <p>
+        Del grano verde a la decisión fundamentada. Cada módulo alimenta al siguiente conservando
+        la trazabilidad completa sin inventar valores ni mezclar suposiciones con mediciones reales.
+      </p>
+    </div>
+
+    <div class="cycle-grid">
+      <article class="cycle-card">
+        <span class="eyebrow copper">01 / ORIGEN Y TOSTIÓN</span>
+        <h3>Biblioteca de Cafés</h3>
+        <p>Separa el lote de café verde (<code>CoffeeLot</code>) de cada evento de tostión (<code>RoastBatch</code>) y calcula dinámicamente los días transcurridos desde la fecha de tueste.</p>
+      </article>
+      <article class="cycle-card">
+        <span class="eyebrow copper">02 / MÉTODOS Y PROTOCOLOS</span>
+        <h3>Equipos y Recetas Reproducibles</h3>
+        <p>Documenta molinos, drippers y agua. Consulta 7 métodos base, calcula ratios <code>1:x</code> de forma determinista y ordena pasos de vertido con alertas de coherencia no bloqueantes.</p>
+      </article>
+      <article class="cycle-card">
+        <span class="eyebrow copper">03 / ASISTENTE EN VIVO</span>
+        <h3>Preparación Guiada y Cronómetro</h3>
+        <p>Sigue cada etapa con cronómetro reconstruido desde marcas temporales reales (inmune a pausas y recargas), instantáneas inmutables e historial filtrable.</p>
+      </article>
+      <article class="cycle-card">
+        <span class="eyebrow ion">04 / SENSORY LAB</span>
+        <h3>Catación y Rueda Propia</h3>
+        <p>Evalúa atributos descriptivos separando estrictamente la preferencia afectiva. Navega la rueda concéntrica original <code>brewlab-v1.0</code> o crea descriptores propios.</p>
+      </article>
+      <article class="cycle-card">
+        <span class="eyebrow ion">05 / ANALÍTICA HONESTA</span>
+        <h3>Gráficos y Comparador de Sesiones</h3>
+        <p>Visualiza perfiles radar SVG y compara preparaciones del mismo café advirtiendo cuando faltan datos o cambian múltiples variables a la vez.</p>
+      </article>
+      <article class="cycle-card">
+        <span class="eyebrow ion">06 / TRAZABILIDAD Y CONTROL</span>
+        <h3>Ficha Consolidada y Administración</h3>
+        <p>Consulta el expediente imprimible de café, receta, extracción y catación en una sola vista, respaldado por control de roles y diagnóstico del sistema.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- RIGOR DE DATOS Y GARANTÍAS -->
+  <section class="landing-section" id="garantias" aria-labelledby="guarantees-title">
+    <div class="landing-section-head">
+      <div>
+        <span class="eyebrow copper">PRINCIPIOS RECTORES DE INGENIERÍA</span>
+        <h2 id="guarantees-title">Diseñado para ser honesto con sus datos.</h2>
+      </div>
+      <p>
+        No existe una receta universal que garantice la taza perfecta. BrewLab prioriza precisión
+        técnica, integridad estadística y cumplimiento normativo.
+      </p>
+    </div>
+
+    <div class="principles-grid" id="modulos">
+      <div class="principle-row">
+        <span class="principle-badge">NULL ≠ 0</span>
+        <div>
+          <h3>Integridad de datos ausentes</h3>
+          <p>Humedad, densidad, alcalinidad, peso de bebida o atributos sensoriales no medidos se almacenan como <code>NULL</code> y se muestran como <code>—</code>, nunca como cero en tablas ni gráficas.</p>
+        </div>
+      </div>
+      <div class="principle-row">
+        <span class="principle-badge">SNAPSHOT</span>
+        <div>
+          <h3>Previsto separado de real medido</h3>
+          <p>Editar una receta jamás reescribe sesiones pasadas. Cada <code>BrewSession</code> congela la instantánea prevista al iniciar y audita correcciones mediante eventos inmutables.</p>
+        </div>
+      </div>
+      <div class="principle-row">
+        <span class="principle-badge">IP PROPIA</span>
+        <div>
+          <h3>Taxonomía original sin copiar SCA/WCR</h3>
+          <p>La rueda concéntrica SVG y sus 34 descriptores son creación original versionada (<code>brewlab-v1.0</code>) con lista accesible por teclado; las cataciones se identifican claramente como evaluaciones personales simplificadas.</p>
+        </div>
+      </div>
+      <div class="principle-row">
+        <span class="principle-badge">SEGURIDAD</span>
+        <div>
+          <h3>JWT en cookie HttpOnly + CSRF + RBAC</h3>
+          <p>Spring Security <code>STATELESS</code> con revocación real mediante <code>token_version</code>, contraseñas BCrypt, aislamiento por <code>user_id</code> y rutas administrativas protegidas con HTTP <code>403</code>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ARQUITECTURA -->
+  <section class="landing-section" id="arquitectura" aria-labelledby="arch-title" style="border-bottom:none; padding-bottom:0;">
+    <div class="landing-section-head">
+      <div>
+        <span class="eyebrow ion">PILA TECNOLÓGICA VERIFICADA</span>
+        <h2 id="arch-title">Arquitectura monolítica modular en Spring Boot.</h2>
+      </div>
+      <p>
+        Java 21 · Spring Boot 4.1.2 · Spring MVC + Thymeleaf (renderizado en servidor, sin API REST) ·
+        Spring Security + JJWT · PostgreSQL 15 externo con 15 tablas relacionales · Pruebas JUnit 5 + MockMvc.
+      </p>
+    </div>
+
+    <div class="landing-banner">
+      <div>
+        <span class="eyebrow copper">ACCESO AL PROTOTIPO ACADÉMICO · LEY 1581 DE 2012</span>
+        <h2>Listo para explorar BrewLab v1.0.0</h2>
+        <p>Inicia sesión con tu cuenta o prueba con el usuario de demostración académica para recorrer el ciclo completo del café.</p>
+      </div>
+      <div class="landing-actions">
+        <a th:if="${currentUser != null}" class="landing-btn-primary" th:href="@{/app/inicio}">Ir al panel <span aria-hidden="true">↗</span></a>
+        <a th:unless="${currentUser != null}" class="landing-btn-primary" th:href="@{/auth/login}">Iniciar sesión <span aria-hidden="true">↗</span></a>
+        <a th:unless="${currentUser != null}" class="landing-btn-secondary" th:href="@{/auth/registro}">Registrarme</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="lab-footer">
+  <span>BREWLAB v1.0.0 <span aria-hidden="true">/</span> UNIDADES TECNOLÓGICAS DE SANTANDER (UTS) · DESARROLLO DE APLICACIONES EMPRESARIALES</span>
+  <a th:href="@{/auth/login}">Acceso al laboratorio <span aria-hidden="true">↗</span></a>
+</footer>
+
+<script th:src="@{/assets/js/brewlab.js}" defer></script>
+</body>
+</html>

@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body class="immersion module-recetas">
+<a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+<header th:replace="~{fragments/layout :: labHeader('recetas')}"></header>
+
+<main id="contenido-principal" class="lab-main">
+  <div th:replace="~{fragments/layout :: flashBanner}"></div>
+
+  <header th:replace="~{fragments/layout :: moduleHeading(
+      '04 / MÉTODOS Y PROTOCOLOS',
+      'Recetas y métodos de preparación',
+      'Consulte métodos base, calcule proporciones de forma determinista y diseñe secuencias reproducibles.',
+      'new-recipe',
+      'Crear receta')}">
+  </header>
+
+  <!-- HU-09: CATÁLOGO DE MÉTODOS DISPONIBLES Y PARÁMETROS BASE -->
+  <section class="surface-card" id="methods-catalog" aria-labelledby="methods-heading">
+    <div class="card-header">
+      <div>
+        <h2 id="methods-heading">Métodos disponibles y parámetros base de receta (HU-09)</h2>
+        <p class="field-hint" style="margin-bottom:0;">
+          Puntos de partida ilustrativos y editables. Fórmula: <code class="num" th:text="${ratioFormula}">ratio</code>. Ningún valor base es una receta universal.
+        </p>
+      </div>
+      <span class="badge badge-planned" th:text="${#lists.size(methodCatalog) + ' métodos base'}">7 métodos base</span>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Método / Categoría</th>
+            <th class="num">Dosis / Agua</th>
+            <th class="num">Ratio base</th>
+            <th class="num">Temp. / Tiempo</th>
+            <th>Molienda orientativa</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="m : ${methodCatalog}">
+            <td>
+              <div style="font-weight:650;" th:text="${m.name}">V60</div>
+              <div class="field-hint" th:text="${m.category + ' · ' + m.description}">Descripción</div>
+            </td>
+            <td class="num tabular" th:text="${m.doseDisplay + ' / ' + m.waterDisplay}">15 g / 250 g</td>
+            <td class="num"><span class="badge badge-planned tabular" th:text="${m.ratioDisplay}">1:16,7</span></td>
+            <td class="num tabular" th:text="${m.tempDisplay + ' · ' + m.targetTimeDisplay}">93 °C</td>
+            <td th:text="${m.grindGuide}">Media-fina</td>
+            <td>
+              <div class="cluster">
+                <form method="post" th:action="@{/app/recetas}" style="display:inline;" data-once>
+                  <input type="hidden" name="action" value="createFromPreset">
+                  <input type="hidden" name="presetCode" th:value="${m.code}">
+                  <button type="submit" class="btn btn-primary btn-sm">Crear con pasos</button>
+                </form>
+                <a class="btn btn-secondary btn-sm"
+                   th:href="@{/app/recetas(preset=${m.code})} + '#new-recipe'">Prellenar</a>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div th:if="${!#lists.isEmpty(userDrippers)}" style="margin-top:0.85rem; padding-top:0.75rem; border-top:1px solid var(--border-hairline);">
+      <div class="field-hint" style="margin-bottom:0.35rem;"><strong>Tus métodos / drippers registrados en Equipos:</strong></div>
+      <div class="cluster">
+        <span th:each="d : ${userDrippers}" class="badge badge-measured"
+              th:text="${d.name + (d.brand != null ? ' (' + d.brand + ')' : '')}">Dripper</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- HU-10: RECETAS REUTILIZABLES DEL USUARIO -->
+  <section class="surface-card" aria-labelledby="recipes-list-heading">
+    <div class="card-header">
+      <div>
+        <h2 id="recipes-list-heading">Recetas reutilizables (HU-10)</h2>
+        <p class="field-hint" style="margin-bottom:0;">
+          Los parámetros de una receta son valores <strong>previstos</strong>; al preparar se guarda una instantánea inmutable separada de los datos reales.
+        </p>
+      </div>
+      <form method="post" th:action="@{/app/recetas}" data-once>
+        <input type="hidden" name="action" value="createFromPreset">
+        <input type="hidden" name="presetCode" value="v60">
+        <button type="submit" class="btn btn-secondary btn-sm">
+          + Plantilla rápida V60 (15 g / 250 g → 1:16,7)
+        </button>
+      </form>
+    </div>
+
+    <div th:if="${#lists.isEmpty(recipes)}" class="empty-state">
+      <h3>Sin recetas registradas todavía</h3>
+      <p style="font-size:0.86rem; color: var(--text-secondary);">
+        Elige un método del catálogo superior o crea tu propia receta personalizada abajo.
+      </p>
+    </div>
+
+    <div th:unless="${#lists.isEmpty(recipes)}" class="protocol-catalog">
+      <article class="protocol-entry" th:each="r : ${recipes}"
+               th:with="wList=${warningsByRecipe.get(r.id)}, linkedLot=${r.coffeeLotId != null ? lotMap.get(r.coffeeLotId) : null}">
+        <div class="record-cell record-cell-1">
+          <span class="record-label">Protocolo</span>
+          <div>
+            <span class="badge badge-planned" th:text="${r.method}">V60</span>
+            <span class="field-hint tabular" th:text="${'v' + r.version}">v1</span>
+            <span th:if="${r.demo}" class="badge badge-demo">[DEMO]</span>
+          </div>
+          <a th:href="@{/app/recetas/detalle(id=${r.id})}"
+             style="font-weight:650; color: var(--text-primary); text-decoration:underline;"
+             th:text="${r.name}">Receta</a>
+          <div th:if="${linkedLot != null}" class="field-hint"
+               th:text="${'Café: ' + linkedLot.code + ' — ' + linkedLot.name}">Café</div>
+        </div>
+        <div class="record-cell record-cell-2">
+          <span class="record-label">Dosis / agua</span>
+          <span class="tabular" th:text="${r.doseDisplay + ' / ' + r.waterDisplay}">15 g / 250 g</span>
+        </div>
+        <div class="record-cell record-cell-3">
+          <span class="record-label">Ratio</span>
+          <span class="badge badge-planned tabular" th:text="${r.ratioDisplay}">1:16,7</span>
+        </div>
+        <div class="record-cell record-cell-4">
+          <span class="record-label">Temperatura / tiempo</span>
+          <span class="tabular" th:text="${r.temperatureDisplay + ' · ' + r.targetTimeDisplay}">93 °C</span>
+        </div>
+        <div class="record-cell record-cell-5">
+          <span class="record-label">Secuencia</span>
+          <div class="tabular"><strong th:text="${#lists.size(r.steps)}">0</strong> pasos definidos</div>
+          <span th:if="${wList != null and !#lists.isEmpty(wList)}" class="badge badge-warn"
+                th:text="${#lists.size(wList) + ' aviso(s)'}">1 aviso(s)</span>
+        </div>
+        <div class="record-cell record-cell-6">
+          <span class="record-label">Acciones</span>
+          <div class="cluster">
+            <a class="btn btn-primary btn-sm" th:href="@{/app/recetas/detalle(id=${r.id})}">Editar / Pasos</a>
+            <a class="btn btn-caramel btn-sm" th:href="@{/app/preparacion(recipeId=${r.id})}">Preparar</a>
+            <form method="post" th:action="@{/app/recetas}" style="display:inline;">
+              <input type="hidden" name="action" value="duplicateRecipe">
+              <input type="hidden" name="id" th:value="${r.id}">
+              <button type="submit" class="btn btn-secondary btn-sm">Duplicar</button>
+            </form>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- FORMULARIO CREAR NUEVA RECETA -->
+  <section class="surface-card" id="new-recipe" aria-labelledby="new-recipe-heading">
+    <div class="card-header">
+      <div>
+        <h2 id="new-recipe-heading">Crear nueva receta</h2>
+        <p class="field-hint" style="margin-bottom:0;">
+          Introduce dosis y agua total en gramos; el ratio 1:x se calcula automáticamente y se valida en el servidor.
+        </p>
+      </div>
+      <span class="badge badge-planned">Parámetros previstos</span>
+    </div>
+
+    <form method="post" th:action="@{/app/recetas}" class="stack-md" data-once>
+      <input type="hidden" name="action" value="saveRecipe">
+
+      <div class="form-grid">
+        <div class="field">
+          <label class="field-label" for="rec-name">Nombre de la receta *</label>
+          <input class="input" id="rec-name" name="name" type="text" required maxlength="180"
+                 th:value="${editRecipe != null ? editRecipe.name : ''}" placeholder="Ej. V60 Floral 3 Vertidos">
+          <span class="field-error" th:if="${recipeErrors != null and recipeErrors.containsKey('name')}"
+                th:text="${recipeErrors.get('name')}"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="rec-method">Método *</label>
+          <input class="input" id="rec-method" name="method" type="text" required maxlength="80"
+                 list="method-suggestions"
+                 th:value="${editRecipe != null and editRecipe.method != null ? editRecipe.method : 'V60'}">
+          <datalist id="method-suggestions">
+            <option th:each="m : ${methodCatalog}" th:value="${m.name}"></option>
+            <option value="Espresso"></option>
+          </datalist>
+          <span class="field-error" th:if="${recipeErrors != null and recipeErrors.containsKey('method')}"
+                th:text="${recipeErrors.get('method')}"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="rec-dose">Dosis de café (g) *</label>
+          <input class="input tabular" id="rec-dose" name="doseG" type="number" step="0.1" min="0.1" required
+                 th:value="${editRecipe != null and editRecipe.doseG != null ? editRecipe.doseG : '15'}">
+          <span class="field-error" th:if="${recipeErrors != null and recipeErrors.containsKey('doseG')}"
+                th:text="${recipeErrors.get('doseG')}"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="rec-water">Agua total (g) *</label>
+          <input class="input tabular" id="rec-water" name="waterG" type="number" step="1" min="1" required
+                 th:value="${editRecipe != null and editRecipe.waterG != null ? editRecipe.waterG : '250'}">
+          <span class="field-error" th:if="${recipeErrors != null and recipeErrors.containsKey('waterG')}"
+                th:text="${recipeErrors.get('waterG')}"></span>
+        </div>
+
+        <div class="field">
+          <span class="field-label">Ratio calculado (agua ÷ dosis)</span>
+          <div class="input tabular" id="live-ratio-preview" style="font-weight:700;">1:16,7</div>
+          <span class="field-hint">No confundir con rendimiento de extracción (EY).</span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="rec-temp">Temperatura objetivo (°C)</label>
+          <input class="input tabular" id="rec-temp" name="temperatureC" type="number" step="0.5" min="1" max="105"
+                 th:value="${editRecipe != null ? editRecipe.temperatureC : ''}" placeholder="Ej. 93">
+          <span class="field-error" th:if="${recipeErrors != null and recipeErrors.containsKey('temperatureC')}"
+                th:text="${recipeErrors.get('temperatureC')}"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="rec-grind">Molienda prevista</label>
+          <input class="input" id="rec-grind" name="grindSetting" type="text" maxlength="120"
+                 th:value="${editRecipe != null ? editRecipe.grindSetting : ''}" placeholder="Ej. 24 clics Comandante C40">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="rec-tmin">Tiempo objetivo mín. (segundos)</label>
+          <input class="input tabular" id="rec-tmin" name="targetTimeMinS" type="number" min="0"
+                 th:value="${editRecipe != null ? editRecipe.targetTimeMinS : ''}" placeholder="Ej. 165 (2:45)">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="rec-tmax">Tiempo objetivo máx. (segundos)</label>
+          <input class="input tabular" id="rec-tmax" name="targetTimeMaxS" type="number" min="0"
+                 th:value="${editRecipe != null ? editRecipe.targetTimeMaxS : ''}" placeholder="Ej. 195 (3:15)">
+          <span class="field-error" th:if="${recipeErrors != null and recipeErrors.containsKey('targetTimeMaxS')}"
+                th:text="${recipeErrors.get('targetTimeMaxS')}"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="rec-lot">Lote de café asociado (opcional)</label>
+          <select class="input" id="rec-lot" name="coffeeLotId">
+            <option value="">— Sin asociar a un café fijo —</option>
+            <option th:each="lot : ${coffeeLots}" th:value="${lot.id}"
+                    th:selected="${editRecipe != null and editRecipe.coffeeLotId == lot.id}"
+                    th:text="${lot.code + ' — ' + lot.name}">Lote</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="rec-batch">Lote de tostión asociado (opcional)</label>
+          <select class="input" id="rec-batch" name="roastBatchId">
+            <option value="">— Sin asociar a una tostión fija —</option>
+            <option th:each="b : ${roastBatches}" th:value="${b.id}"
+                    th:selected="${editRecipe != null and editRecipe.roastBatchId == b.id}"
+                    th:text="${b.batchCode + ' (' + b.roastDate + ')'}">Tostión</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="rec-water-prof">Perfil de agua previsto (opcional)</label>
+          <select class="input" id="rec-water-prof" name="waterProfileId">
+            <option value="">— Sin perfil específico —</option>
+            <option th:each="wp : ${waterProfiles}" th:value="${wp.id}"
+                    th:selected="${editRecipe != null and editRecipe.waterProfileId == wp.id}"
+                    th:text="${wp.name + ' (' + wp.tdsDisplay + ')'}">Agua</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field" th:if="${!#lists.isEmpty(equipmentList)}">
+        <span class="field-label">Equipos previstos (selecciona los que apliquen)</span>
+        <div class="cluster">
+          <label th:each="equip : ${equipmentList}" class="cluster"
+                 style="font-size:0.84rem; padding:0.3rem 0.6rem; border:1px solid var(--border-hairline); border-radius:6px; cursor:pointer;">
+            <input type="checkbox" name="equipmentIds" th:value="${equip.id}">
+            <span th:text="${equip.typeLabel + ': ' + equip.name}">Equipo</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="rec-notes">Notas e intención sensorial de la receta</label>
+        <textarea class="input" id="rec-notes" name="notes" rows="2"
+                  th:text="${editRecipe != null ? editRecipe.notes : ''}"></textarea>
+      </div>
+
+      <div>
+        <button type="submit" class="btn btn-primary">Crear receta y configurar pasos →</button>
+      </div>
+    </form>
+  </section>
+</main>
+
+<script>
+(function () {
+  var doseInput = document.getElementById('rec-dose');
+  var waterInput = document.getElementById('rec-water');
+  var preview = document.getElementById('live-ratio-preview');
+  if (!doseInput || !waterInput || !preview) return;
+  function updateRatio() {
+    var d = parseFloat(doseInput.value);
+    var w = parseFloat(waterInput.value);
+    if (isNaN(d) || isNaN(w)) {
+      preview.textContent = '— (Completa dosis y agua)';
+    } else if (d <= 0) {
+      preview.textContent = 'Bloqueado (dosis > 0 g requerida)';
+    } else if (w < 0) {
+      preview.textContent = 'Agua inválida';
+    } else {
+      preview.textContent = '1:' + (w / d).toFixed(1).replace('.', ',');
+    }
+  }
+  doseInput.addEventListener('input', updateRatio);
+  waterInput.addEventListener('input', updateRatio);
+  updateRatio();
+})();
+</script>
+
+<footer th:replace="~{fragments/layout :: labFooter}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

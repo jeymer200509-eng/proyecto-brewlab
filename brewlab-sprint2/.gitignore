@@ -1,0 +1,9 @@
+# Compilación Maven
+/target/
+
+# IDE / SO
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

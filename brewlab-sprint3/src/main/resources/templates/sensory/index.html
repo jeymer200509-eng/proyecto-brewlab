@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body class="immersion module-catacion">
+<a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+<header th:replace="~{fragments/layout :: labHeader('catacion')}"></header>
+
+<main id="contenido-principal" class="lab-main">
+  <div th:replace="~{fragments/layout :: flashBanner}"></div>
+
+  <header th:replace="~{fragments/layout :: moduleHeading(
+      '07 / SENSORY LAB & FLAVOR EXPLORER',
+      'Evaluación sensorial y rueda propia',
+      'Separe descripción, intensidad y preferencia afectiva usando la taxonomía original brewlab-v1.0.',
+      'nueva-catacion',
+      'Nueva catación')}">
+  </header>
+
+  <div class="alert alert-info" role="note" style="margin-bottom:1.1rem;">
+    <strong>Aviso metodológico y propiedad intelectual:</strong>
+    Esta evaluación descriptiva es un registro personal simplificado de laboratorio y <strong>no sustituye ni reproduce un formulario oficial SCA/CVA</strong>.
+    La rueda concéntrica y sus descriptores pertenecen a la <span th:text="${taxonomyAttribution}">taxonomía original BrewLab</span>.
+  </div>
+
+  <!-- HU-17: GRÁFICO PROPIO DE PERFIL SENSORIAL (RADAR SVG + BARRAS + TABLA FUENTE) -->
+  <section class="surface-card" id="perfil-sensorial" aria-labelledby="chart-heading">
+    <div class="card-header">
+      <div>
+        <h2 id="chart-heading">Gráfico de perfil sensorial propio (HU-17)</h2>
+        <p class="field-hint" style="margin-bottom:0;">
+          Escala declarada: <strong class="tabular" th:text="${profileChart.scaleLabel}">1-5</strong> ·
+          Tamaño de muestra: <strong class="tabular" th:text="${'N = ' + profileChart.sampleSize}">N = 0</strong> ·
+          Los atributos no evaluados (<code>null</code>) se omiten y jamás se dibujan como 0.
+        </p>
+      </div>
+      <form th:if="${!#lists.isEmpty(assessments)}" method="get" th:action="@{/app/catacion}" class="cluster">
+        <label class="field-hint" for="view-select">Evaluación graficada:</label>
+        <select class="input" id="view-select" name="viewId" style="width:auto;" onchange="this.form.submit()">
+          <option th:each="a : ${assessments}" th:value="${a.id}"
+                  th:selected="${focusedAssessment != null and focusedAssessment.id == a.id}"
+                  th:text="${a.assessedOnDisplay + ' · ' + a.evaluatorName + (a.coffeeLotId != null and lotMap.containsKey(a.coffeeLotId) ? ' · ' + lotMap.get(a.coffeeLotId).code : '')}">Catación</option>
+        </select>
+      </form>
+    </div>
+
+    <div th:if="${profileChart.warningMessage != null}" class="alert alert-warn" role="status"
+         th:text="${profileChart.warningMessage}">Aviso</div>
+
+    <div th:if="${focusedAssessment != null}" class="grid-2" style="align-items:center;">
+      <!-- RADAR SVG ORIGINAL -->
+      <div style="text-align:center;">
+        <svg th:if="${profileChart.radarEligible}" viewBox="0 0 380 380"
+             style="max-width:360px; width:100%; height:auto;" role="img"
+             aria-label="Gráfico radar de perfil sensorial BrewLab">
+          <polygon th:each="ring : ${profileChart.ringPolygons}" th:attr="points=${ring}"
+                   fill="none" stroke="#34454f" stroke-width="1"/>
+          <line th:each="ax : ${profileChart.axes}" x1="190" y1="190"
+                th:attr="x2=${ax.endX}, y2=${ax.endY}" stroke="#34454f" stroke-width="1"/>
+          <text th:each="ax : ${profileChart.axes}" th:attr="x=${ax.labelX}, y=${ax.labelY}"
+                text-anchor="middle" dominant-baseline="middle"
+                fill="#eaf1f3" font-size="11" font-family="monospace" th:text="${ax.label}">Eje</text>
+
+          <g th:each="ser : ${profileChart.series}">
+            <polygon th:if="${ser.completeForPolygon}" th:attr="points=${ser.polygonPoints}, stroke=${ser.colorHex}"
+                     fill="rgba(133, 228, 232, 0.22)" stroke-width="2.2"/>
+            <circle th:each="pt : ${ser.points}" th:if="${pt.present}"
+                    th:attr="cx=${pt.x}, cy=${pt.y}, fill=${ser.colorHex}" r="4.2"/>
+          </g>
+        </svg>
+        <div class="field-hint" style="margin-top:0.35rem;">
+          Unidad: puntos descriptivos (escala <span th:text="${profileChart.scaleLabel}">1-5</span>) ·
+          <span th:if="${!#lists.isEmpty(profileChart.series)}" th:text="${profileChart.series.get(0).label}">Serie</span>
+        </div>
+      </div>
+
+      <!-- ALTERNATIVA ACCESIBLE EN BARRAS + TABLA FUENTE -->
+      <div>
+        <h3 style="margin-bottom:0.5rem;">Barras y tabla fuente de atributos</h3>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(profileChart.series)}">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Atributo</th>
+                <th class="num">Valor (<span th:text="${profileChart.scaleLabel}">1-5</span>)</th>
+                <th>Barra proporcional</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="pt : ${profileChart.series.get(0).points}">
+                <td th:text="${pt.axisLabel}">Aroma</td>
+                <td class="num tabular"><strong th:text="${pt.valueDisplay}">—</strong></td>
+                <td style="min-width:130px;">
+                  <div th:if="${pt.present}" style="background:rgba(52,69,79,0.5); border-radius:99px; height:8px; overflow:hidden;">
+                    <div th:style="${'width:' + pt.barPercent + '%; height:100%; background:var(--ion);'}"></div>
+                  </div>
+                  <span th:unless="${pt.present}" class="field-hint">No medido (—)</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div th:if="${focusedAssessment.preferenceRecord != null}"
+             style="margin-top:0.75rem; padding:0.75rem; border:1px solid rgba(237,177,124,0.4); border-radius:10px;">
+          <span class="eyebrow copper">BLOQUE AFECTIVO SEPARADO</span>
+          <div style="margin-top:0.25rem;">
+            Agrado general: <strong class="tabular" th:text="${focusedAssessment.preferenceRecord.overallLikingDisplay}">—</strong> ·
+            Repetir: <strong th:text="${focusedAssessment.preferenceRecord.wouldRepeatDisplay}">—</strong>
+          </div>
+          <div th:if="${focusedAssessment.preferenceRecord.affectiveNotes != null}"
+               class="field-hint" th:text="${focusedAssessment.preferenceRecord.affectiveNotes}"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HU-15 y HU-16: NUEVA EVALUACIÓN SENSORIAL + RUEDA PROPIA -->
+  <section class="surface-card" id="nueva-catacion" aria-labelledby="new-assessment-heading">
+    <div class="card-header">
+      <div>
+        <h2 id="new-assessment-heading">Registrar evaluación sensorial (HU-15 y HU-16)</h2>
+        <p class="field-hint" style="margin-bottom:0;">
+          Vincula la catación con tu sesión de preparación o lote de café. Todos los atributos vacíos se guardan como <code>NULL</code> (—).
+        </p>
+      </div>
+      <span class="badge badge-planned" th:text="${'Taxonomía ' + taxonomyVersion}">brewlab-v1.0</span>
+    </div>
+
+    <form method="post" th:action="@{/app/catacion}" class="stack-md" data-once>
+      <input type="hidden" name="action" value="createAssessment">
+
+      <!-- CONTEXTO DE LA MUESTRA -->
+      <div class="form-grid">
+        <div class="field">
+          <label class="field-label" for="sens-session">Sesión de preparación (opcional)</label>
+          <select class="input" id="sens-session" name="brewSessionId">
+            <option value="">— Evaluación independiente / sin sesión —</option>
+            <option th:each="s : ${brewSessions}" th:value="${s.id}"
+                    th:selected="${preselectedSessionId == s.id}"
+                    th:text="${s.plannedRecipeName + ' (' + s.plannedMethod + ' · ' + s.statusLabel + ')'}">Sesión</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="sens-lot">Lote de café</label>
+          <select class="input" id="sens-lot" name="coffeeLotId">
+            <option value="">— Tomar de la sesión / ninguno —</option>
+            <option th:each="l : ${coffeeLots}" th:value="${l.id}"
+                    th:selected="${preselectedLotId == l.id}"
+                    th:text="${l.code + ' — ' + l.name}">Lote</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="sens-batch">Lote de tostión</label>
+          <select class="input" id="sens-batch" name="roastBatchId">
+            <option value="">— Tomar de la sesión / ninguno —</option>
+            <option th:each="b : ${roastBatches}" th:value="${b.id}"
+                    th:selected="${preselectedBatchId == b.id}"
+                    th:text="${b.batchCode + ' (' + b.roastDate + ')'}">Tostión</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="sens-eval">Catador / Evaluador</label>
+          <input class="input" id="sens-eval" name="evaluatorName" type="text"
+                 th:value="${currentUser != null ? currentUser.displayName : ''}" required>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="sens-date">Fecha de evaluación</label>
+          <input class="input tabular" id="sens-date" name="assessedOn" type="date" th:value="${todayIso}" required>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="sens-scale">Escala descriptiva</label>
+          <select class="input" id="sens-scale" name="attributeScale">
+            <option value="1-5" selected>1 a 5 (Simplificada BrewLab)</option>
+            <option value="0-10">0 a 10 (Extendida)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- BLOQUE 1: ATRIBUTOS DESCRIPTIVOS -->
+      <fieldset style="border:1px solid var(--border-hairline); border-radius:12px; padding:1rem;">
+        <legend class="eyebrow ion" style="padding:0 .5rem;">1. BLOQUE DESCRIPTIVO — ATRIBUTOS (VACÍO = NO MEDIDO / —)</legend>
+        <div class="form-grid" style="margin-top:0.5rem;">
+          <div class="field">
+            <label class="field-label" for="attr-aroma">Fragancia / Aroma</label>
+            <input class="input tabular" id="attr-aroma" name="fragranceAroma" type="number" step="0.1" min="0" max="10" placeholder="Ej. 4.3">
+          </div>
+          <div class="field">
+            <label class="field-label" for="attr-flavor">Sabor</label>
+            <input class="input tabular" id="attr-flavor" name="flavor" type="number" step="0.1" min="0" max="10" placeholder="Ej. 4.2">
+          </div>
+          <div class="field">
+            <label class="field-label" for="attr-acidity">Acidez</label>
+            <input class="input tabular" id="attr-acidity" name="acidity" type="number" step="0.1" min="0" max="10" placeholder="Ej. 4.0">
+          </div>
+          <div class="field">
+            <label class="field-label" for="attr-sweetness">Dulzor</label>
+            <input class="input tabular" id="attr-sweetness" name="sweetness" type="number" step="0.1" min="0" max="10" placeholder="Ej. 4.4">
+          </div>
+          <div class="field">
+            <label class="field-label" for="attr-bitterness">Amargor</label>
+            <input class="input tabular" id="attr-bitterness" name="bitterness" type="number" step="0.1" min="0" max="10" placeholder="Ej. 1.6">
+          </div>
+          <div class="field">
+            <label class="field-label" for="attr-body">Cuerpo / Textura</label>
+            <input class="input tabular" id="attr-body" name="bodyTexture" type="number" step="0.1" min="0" max="10" placeholder="Ej. 3.8">
+          </div>
+          <div class="field">
+            <label class="field-label" for="attr-aftertaste">Posgusto</label>
+            <input class="input tabular" id="attr-aftertaste" name="aftertaste" type="number" step="0.1" min="0" max="10" placeholder="Ej. 4.1">
+          </div>
+          <div class="field">
+            <label class="field-label" for="attr-balance">Balance</label>
+            <input class="input tabular" id="attr-balance" name="balance" type="number" step="0.1" min="0" max="10" placeholder="Ej. 4.2">
+          </div>
+        </div>
+        <div class="field" style="margin-top:0.75rem;">
+          <label class="field-label" for="desc-notes">Observaciones descriptivas</label>
+          <textarea class="input" id="desc-notes" name="descriptiveNotes" rows="2"
+                    placeholder="Ej. Acidez cítrica brillante en caliente, dulzor tipo panela al enfriar."></textarea>
+        </div>
+      </fieldset>
+
+      <!-- BLOQUE 2: EXPLORADOR JERÁRQUICO Y RUEDA CONCÉNTRICA PROPIA (HU-16) -->
+      <fieldset id="explorador-sabores" style="border:1px solid var(--border-hairline); border-radius:12px; padding:1rem;">
+        <legend class="eyebrow ion" style="padding:0 .5rem;">2. EXPLORADOR JERÁRQUICO DE DESCRIPTORES PROPIO (RUEDA SVG + LISTA ACCESIBLE)</legend>
+        <input type="hidden" name="descriptorScale" value="1-5">
+
+        <div class="grid-2" style="align-items:start; margin-top:0.5rem;">
+          <!-- RUEDA CONCÉNTRICA ORIGINAL SVG -->
+          <div style="text-align:center;">
+            <svg viewBox="0 0 520 520" style="max-width:410px; width:100%; height:auto;"
+                 role="img" aria-label="Rueda sensorial concéntrica original BrewLab v1.0">
+              <!-- Anillo interior: Familias -->
+              <g th:each="sec : ${familySectors}" class="wheel-sector"
+                 th:attr="data-family=${sec.key}" style="cursor:pointer;">
+                <path th:attr="d=${sec.pathData}, fill=${sec.colorHex}" fill-opacity="0.72"
+                      stroke="#090e12" stroke-width="1.5"/>
+                <text th:attr="x=${sec.labelX}, y=${sec.labelY}, transform=${'rotate(' + sec.labelRotation + ' ' + sec.labelX + ' ' + sec.labelY + ')'}"
+                      text-anchor="middle" dominant-baseline="middle" fill="#ffffff"
+                      font-size="9.5" font-weight="600" th:text="${sec.shortLabel}">Familia</text>
+              </g>
+              <!-- Anillo exterior: Subfamilias -->
+              <g th:each="sub : ${subfamilySectors}" class="wheel-sector"
+                 th:attr="data-family=${sub.parentKey}, data-subfamily=${sub.key}" style="cursor:pointer;">
+                <path th:attr="d=${sub.pathData}, fill=${sub.colorHex}" fill-opacity="0.45"
+                      stroke="#090e12" stroke-width="1.2"/>
+                <text th:attr="x=${sub.labelX}, y=${sub.labelY}, transform=${'rotate(' + sub.labelRotation + ' ' + sub.labelX + ' ' + sub.labelY + ')'}"
+                      text-anchor="middle" dominant-baseline="middle" fill="#eaf1f3"
+                      font-size="8.8" th:text="${sub.shortLabel}">Subfamilia</text>
+              </g>
+              <circle cx="260" cy="260" r="60" fill="#090e12" stroke="#85e4e8" stroke-width="1.5"
+                      id="wheel-reset-btn" style="cursor:pointer;"/>
+              <text x="260" y="255" text-anchor="middle" fill="#85e4e8" font-size="11" font-family="monospace">BREWLAB</text>
+              <text x="260" y="271" text-anchor="middle" fill="#a3b3bc" font-size="9" font-family="monospace">VER TODOS</text>
+            </svg>
+            <div class="field-hint" id="wheel-filter-status">
+              Haz clic en un sector de la rueda o usa el buscador accesible para filtrar descriptores.
+            </div>
+          </div>
+
+          <!-- LISTA ACCESIBLE Y SELECCIÓN DE INTENSIDAD POR DESCRIPTOR -->
+          <div>
+            <div class="cluster" style="margin-bottom:0.65rem;">
+              <input class="input" id="descriptor-search" type="search"
+                     placeholder="Buscar por familia, subfamilia o descriptor (ej. Jazmín, Cítricos, Panela)..."
+                     aria-label="Buscar descriptores sensoriales" style="flex:1;">
+              <button type="button" class="btn btn-ghost btn-sm" id="clear-descriptor-filter">Mostrar todos</button>
+            </div>
+
+            <div id="descriptor-list" style="max-height:360px; overflow-y:auto; display:grid; gap:0.45rem; padding-right:0.25rem;">
+              <div th:each="d : ${descriptors}" class="descriptor-row"
+                   th:attr="data-family=${d.family}, data-subfamily=${d.subfamily}, data-term=${d.term}"
+                   style="display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem; padding:0.45rem 0.65rem; border:1px solid var(--border-hairline); border-radius:8px; background:rgba(20,29,36,0.55);">
+                <label class="cluster" style="cursor:pointer; flex:1; min-width:190px; font-size:0.86rem;">
+                  <input type="checkbox" name="descriptorIds" th:value="${d.id}">
+                  <span th:style="${'width:10px; height:10px; border-radius:99px; display:inline-block; background:' + d.colorHex + ';'}"></span>
+                  <span>
+                    <strong th:text="${d.term}">Jazmín</strong>
+                    <small class="field-hint" th:text="${' (' + d.family + ' › ' + d.subfamily + ')'}"></small>
+                    <span th:if="${d.custom}" class="badge badge-demo" style="font-size:0.65rem;">Propio</span>
+                  </span>
+                </label>
+                <input class="input tabular" type="number" step="0.5" min="1" max="5"
+                       th:attr="name=${'intensity_' + d.id}"
+                       placeholder="Int. 1–5" style="width:5.8rem; padding:0.25rem 0.45rem; font-size:0.82rem;">
+              </div>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- BLOQUE 3: PREFERENCIA AFECTIVA ESTRICTAMENTE SEPARADA (HU-15) -->
+      <fieldset style="border:1px solid rgba(237,177,124,0.45); border-radius:12px; padding:1rem;">
+        <legend class="eyebrow copper" style="padding:0 .5rem;">3. BLOQUE AFECTIVO SEPARADO — PREFERENCIA PERSONAL (PreferenceRecord)</legend>
+        <div class="form-grid" style="margin-top:0.5rem;">
+          <div class="field">
+            <label class="field-label" for="pref-liking">Agrado general (escala 1–9, opcional)</label>
+            <input class="input tabular" id="pref-liking" name="overallLiking" type="number" step="0.5" min="1" max="9" placeholder="Ej. 8.5">
+            <input type="hidden" name="likingScale" value="1-9">
+          </div>
+          <div class="field">
+            <label class="field-label" for="pref-repeat">¿Repetirías esta preparación?</label>
+            <select class="input" id="pref-repeat" name="wouldRepeat">
+              <option value="">— Sin definir —</option>
+              <option value="YES">Sí, repetir tal cual</option>
+              <option value="MAYBE">Con ajustes</option>
+              <option value="NO">No repetir</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="pref-context">Contexto afectivo (opcional)</label>
+            <input class="input" id="pref-context" name="affectiveContext" type="text" placeholder="Ej. Catación personal matutina">
+          </div>
+        </div>
+        <div class="field" style="margin-top:0.65rem;">
+          <label class="field-label" for="pref-notes">Notas subjetivas de preferencia</label>
+          <input class="input" id="pref-notes" name="affectiveNotes" type="text"
+                 placeholder="Ej. Me gustó mucho el dulzor; buscaría un poco más de cuerpo.">
+        </div>
+      </fieldset>
+
+      <div>
+        <button type="submit" class="btn btn-primary">Guardar evaluación sensorial →</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- CREAR DESCRIPTOR PERSONALIZADO (HU-16) -->
+  <section class="surface-card" aria-labelledby="custom-desc-heading">
+    <div class="card-header">
+      <div>
+        <h2 id="custom-desc-heading">Crear descriptor sensorial personalizado (HU-16)</h2>
+        <p class="field-hint" style="margin-bottom:0;">
+          Tus términos propios quedan marcados como personalizados y nunca se mezclan silenciosamente con el vocabulario base.
+        </p>
+      </div>
+    </div>
+    <form method="post" th:action="@{/app/catacion}" class="form-grid" data-once>
+      <input type="hidden" name="action" value="createCustomDescriptor">
+      <div class="field">
+        <label class="field-label" for="cd-family">Familia *</label>
+        <input class="input" id="cd-family" name="family" type="text" required placeholder="Ej. Frutal Luminoso">
+      </div>
+      <div class="field">
+        <label class="field-label" for="cd-sub">Subfamilia *</label>
+        <input class="input" id="cd-sub" name="subfamily" type="text" required placeholder="Ej. Pulpa tropical">
+      </div>
+      <div class="field">
+        <label class="field-label" for="cd-term">Descriptor *</label>
+        <input class="input" id="cd-term" name="term" type="text" required placeholder="Ej. Lulo maduro">
+      </div>
+      <div class="field">
+        <label class="field-label" for="cd-color">Color</label>
+        <input class="input" id="cd-color" name="colorHex" type="color" value="#edb17c" style="height:2.5rem;">
+      </div>
+      <div class="field" style="align-self:end;">
+        <button type="submit" class="btn btn-secondary">Añadir descriptor propio</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- HISTORIAL DE EVALUACIONES SENSORIALES -->
+  <section class="surface-card" aria-labelledby="assessments-list-heading">
+    <div class="card-header">
+      <h2 id="assessments-list-heading">Evaluaciones sensoriales registradas (<span class="tabular" th:text="${#lists.size(assessments)}">0</span>)</h2>
+      <a class="btn btn-secondary btn-sm" th:href="@{/app/analisis}">Comparar sesiones en Analítica →</a>
+    </div>
+
+    <div th:if="${#lists.isEmpty(assessments)}" class="empty-state">
+      <p>Aún no tienes evaluaciones sensoriales registradas. Completa el formulario superior para graficar tu primera catación.</p>
+    </div>
+
+    <div th:unless="${#lists.isEmpty(assessments)}" class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Fecha / Catador</th>
+            <th>Café / Sesión</th>
+            <th class="num">Aroma · Sabor · Acidez · Dulzor</th>
+            <th>Descriptores</th>
+            <th class="num">Preferencia (separada)</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="a : ${assessments}"
+              th:with="aLot=${a.coffeeLotId != null ? lotMap.get(a.coffeeLotId) : null}, aSess=${a.brewSessionId != null ? sessionMap.get(a.brewSessionId) : null}">
+            <td>
+              <div class="tabular" style="font-weight:600;" th:text="${a.assessedOnDisplay}">fecha</div>
+              <div class="field-hint">
+                <span th:text="${a.evaluatorName}">Catador</span>
+                <span th:if="${a.demo}" class="badge badge-demo">[DEMO]</span>
+              </div>
+            </td>
+            <td>
+              <div th:text="${aLot != null ? aLot.code + ' — ' + aLot.name : '—'}">—</div>
+              <div class="field-hint" th:text="${aSess != null ? aSess.plannedRecipeName + ' (' + aSess.plannedMethod + ')' : 'Sin sesión vinculada'}">—</div>
+            </td>
+            <td class="num tabular">
+              <span th:text="${a.fragranceAromaDisplay + ' · ' + a.flavorDisplay + ' · ' + a.acidityDisplay + ' · ' + a.sweetnessDisplay}">—</span>
+              <div class="field-hint" th:text="${'Escala ' + a.attributeScale + ' · Bal. ' + a.balanceDisplay}">—</div>
+            </td>
+            <td>
+              <div class="cluster" th:if="${!#lists.isEmpty(a.descriptors)}">
+                <span th:each="ad : ${a.descriptors}" class="badge badge-planned"
+                      th:text="${(ad.descriptor != null ? ad.descriptor.term : ad.descriptorId) + (ad.intensity != null ? ' (' + ad.intensity + ')' : '')}">Nota</span>
+              </div>
+              <span th:if="${#lists.isEmpty(a.descriptors)}" class="field-hint">—</span>
+            </td>
+            <td class="num tabular">
+              <div th:if="${a.preferenceRecord != null}">
+                <strong th:text="${a.preferenceRecord.overallLikingDisplay}">—</strong>
+                <div class="field-hint" th:text="${a.preferenceRecord.wouldRepeatDisplay}">—</div>
+              </div>
+              <span th:if="${a.preferenceRecord == null}" class="field-hint">—</span>
+            </td>
+            <td>
+              <div class="cluster">
+                <a class="btn btn-secondary btn-sm" th:href="@{/app/catacion(viewId=${a.id})} + '#perfil-sensorial'">Graficar</a>
+                <form method="post" th:action="@{/app/catacion}" style="display:inline;">
+                  <input type="hidden" name="action" value="deleteAssessment">
+                  <input type="hidden" name="assessmentId" th:value="${a.id}">
+                  <button type="submit" class="btn btn-ghost btn-sm">Eliminar</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  var search = document.getElementById('descriptor-search');
+  var clearBtn = document.getElementById('clear-descriptor-filter');
+  var resetWheel = document.getElementById('wheel-reset-btn');
+  var statusEl = document.getElementById('wheel-filter-status');
+  var rows = document.querySelectorAll('#descriptor-list .descriptor-row');
+  var sectors = document.querySelectorAll('.wheel-sector');
+  var activeFamily = '';
+  var activeSubfamily = '';
+
+  function applyFilter() {
+    var q = search ? search.value.trim().toLowerCase() : '';
+    var shown = 0;
+    rows.forEach(function (row) {
+      var fam = (row.getAttribute('data-family') || '').toLowerCase();
+      var sub = (row.getAttribute('data-subfamily') || '').toLowerCase();
+      var term = (row.getAttribute('data-term') || '').toLowerCase();
+      var matchWheel = (!activeFamily || fam === activeFamily.toLowerCase()) &&
+                       (!activeSubfamily || sub === activeSubfamily.toLowerCase());
+      var matchSearch = !q || fam.indexOf(q) >= 0 || sub.indexOf(q) >= 0 || term.indexOf(q) >= 0;
+      var visible = matchWheel && matchSearch;
+      row.style.display = visible ? 'flex' : 'none';
+      if (visible) shown++;
+    });
+    if (statusEl) {
+      if (activeSubfamily) {
+        statusEl.textContent = 'Filtro rueda: ' + activeFamily + ' › ' + activeSubfamily + ' (' + shown + ' descriptores)';
+      } else if (activeFamily) {
+        statusEl.textContent = 'Filtro rueda: ' + activeFamily + ' (' + shown + ' descriptores)';
+      } else {
+        statusEl.textContent = 'Mostrando ' + shown + ' descriptores de la taxonomía brewlab-v1.0.';
+      }
+    }
+  }
+
+  sectors.forEach(function (s) {
+    s.addEventListener('click', function () {
+      activeFamily = s.getAttribute('data-family') || '';
+      activeSubfamily = s.getAttribute('data-subfamily') || '';
+      applyFilter();
+    });
+  });
+
+  function resetAll() {
+    activeFamily = '';
+    activeSubfamily = '';
+    if (search) search.value = '';
+    applyFilter();
+  }
+
+  if (search) search.addEventListener('input', applyFilter);
+  if (clearBtn) clearBtn.addEventListener('click', resetAll);
+  if (resetWheel) resetWheel.addEventListener('click', resetAll);
+})();
+</script>
+
+<footer th:replace="~{fragments/layout :: labFooter}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

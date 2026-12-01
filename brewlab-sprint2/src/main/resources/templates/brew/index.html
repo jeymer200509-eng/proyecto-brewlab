@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body class="immersion module-preparacion">
+<a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+<header th:replace="~{fragments/layout :: labHeader('preparacion')}"></header>
+
+<main id="contenido-principal" class="lab-main">
+  <div th:replace="~{fragments/layout :: flashBanner}"></div>
+
+  <header th:replace="~{fragments/layout :: moduleHeading(
+      '05 / EXTRACCIÓN EN TIEMPO REAL',
+      'Asistente de preparación guiada',
+      'Siga cada vertido con cronómetro basado en marcas temporales y registre los datos reales de su taza.',
+      'setup-session',
+      'Configurar nueva sesión')}">
+  </header>
+
+  <!-- SESIÓN ACTIVA / PAUSADA / COMPLETADA -->
+  <section th:if="${brewSession != null}"
+           class="timer-stage"
+           id="brew-session-stage"
+           th:attr="data-session-id=${brewSession.id},
+                    data-status=${brewSession.status},
+                    data-started-ms=${brewSession.startedAtEpochMs},
+                    data-paused-ms=${brewSession.pausedAtEpochMs},
+                    data-accum-pause-ms=${brewSession.accumulatedPauseMs},
+                    data-server-now-ms=${serverNowEpochMs},
+                    data-current-step-start=${currentStep != null ? currentStep.startSeconds : -1}"
+           aria-labelledby="timer-heading"
+           style="margin-bottom: 1.25rem;">
+
+    <div class="card-header">
+      <div>
+        <div class="cluster">
+          <span class="badge badge-planned" th:text="${brewSession.plannedMethod}">V60</span>
+          <span class="badge badge-measured" id="session-status-badge"
+                th:text="${'Estado: ' + brewSession.statusLabel + ' (' + brewSession.status + ')'}">Estado</span>
+          <span th:if="${sessionLot != null}" class="badge badge-planned"
+                th:text="${sessionLot.code + ' — ' + sessionLot.name}">Café</span>
+          <span th:if="${sessionBatch != null}" class="badge badge-measured tabular"
+                th:text="${'Tostión ' + sessionBatch.batchCode + (sessionBatchAge != null ? ' (' + sessionBatchAge.days + ' d)' : '')}">Tostión</span>
+        </div>
+        <h2 id="timer-heading" style="margin-top:0.4rem;" th:text="${brewSession.plannedRecipeName}">Receta</h2>
+      </div>
+      <div class="cluster">
+        <a class="btn btn-secondary btn-sm" th:href="@{/app/preparacion(new='true')}">+ Nueva preparación</a>
+        <a class="btn btn-ghost btn-sm" th:href="@{/app/historial}">Ver historial completo →</a>
+      </div>
+    </div>
+
+    <!-- CRONÓMETRO PROMINENTE CON DÍGITOS TABULARES (HU-12) -->
+    <div class="brew-instrument">
+      <div>
+        <div class="field-hint">Tiempo neto de preparación (reconstruido desde marcas temporales)</div>
+        <div class="timer-digits tabular" id="brew-timer-display" aria-live="off"
+             th:text="${elapsedFormatted}">0:00</div>
+        <div class="field-hint" id="live-step-cue" style="margin-top:0.35rem; font-weight:600;">
+          <span th:if="${brewSession.active and currentStep != null}"
+                th:text="${'Etapa activa #' + currentStep.order + ': ' + currentStep.title + ' (objetivo ' + currentStep.startFormatted + ')'}">Paso</span>
+          <span th:if="${brewSession.paused}">Cronómetro en pausa — el tiempo acumulado no avanza mientras está pausado.</span>
+          <span th:if="${brewSession.prepared}">Listo para iniciar. Pulsa «Iniciar cronómetro» al comenzar el primer vertido.</span>
+          <span th:if="${brewSession.completed}" th:text="${'Sesión completada en ' + brewSession.totalTimeDisplay + '.'}">Completada</span>
+          <span th:if="${brewSession.cancelled}">Sesión cancelada.</span>
+        </div>
+        <div class="field-hint" style="margin-top:0.25rem;">
+          Previsto: <strong class="tabular" th:text="${brewSession.plannedDoseDisplay + ' / ' + brewSession.plannedWaterDisplay + ' (' + brewSession.plannedRatioDisplay + ')'}">15 g / 250 g</strong>
+          · Temp. objetivo: <strong class="tabular" th:text="${brewSession.plannedTempDisplay}">93 °C</strong>
+        </div>
+      </div>
+
+      <!-- CONTROLES DE CRONÓMETRO -->
+      <div class="stack-sm">
+        <form th:if="${brewSession.prepared}" method="post" th:action="@{/app/preparacion}" data-once>
+          <input type="hidden" name="action" value="start">
+          <input type="hidden" name="sessionId" th:value="${brewSession.id}">
+          <input type="hidden" name="idempotencyKey" th:value="${'START-' + actionNonce}">
+          <button type="submit" class="btn btn-caramel btn-lg" style="width:100%;">
+            Iniciar cronómetro y preparación
+          </button>
+        </form>
+
+        <form th:if="${brewSession.active}" method="post" th:action="@{/app/preparacion}" data-once>
+          <input type="hidden" name="action" value="pause">
+          <input type="hidden" name="sessionId" th:value="${brewSession.id}">
+          <input type="hidden" name="idempotencyKey" th:value="${'PAUSE-' + actionNonce}">
+          <button type="submit" class="btn btn-secondary btn-lg" style="width:100%;">
+            Pausar cronómetro (la pausa no suma tiempo)
+          </button>
+        </form>
+
+        <form th:if="${brewSession.paused}" method="post" th:action="@{/app/preparacion}" data-once>
+          <input type="hidden" name="action" value="resume">
+          <input type="hidden" name="sessionId" th:value="${brewSession.id}">
+          <input type="hidden" name="idempotencyKey" th:value="${'RESUME-' + actionNonce}">
+          <button type="submit" class="btn btn-caramel btn-lg" style="width:100%;">
+            Reanudar cronómetro
+          </button>
+        </form>
+
+        <label th:if="${brewSession.active}" class="cluster" style="font-size:0.8rem; cursor:pointer; justify-content:center;">
+          <input type="checkbox" id="toggle-sound-cue">
+          <span>Aviso sonoro suave al llegar al inicio del paso</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- SECUENCIA DE PASOS DE LA INSTANTÁNEA -->
+    <div th:if="${!#lists.isEmpty(brewSession.snapshotSteps)}" class="surface-card" style="margin-top:1rem;">
+      <div class="card-header" style="margin-bottom:0.5rem;">
+        <h3>Secuencia de vertidos de la instantánea</h3>
+        <span class="field-hint tabular" th:text="${#lists.size(brewSession.snapshotSteps) + ' etapas programadas'}">0 etapas</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="num">#</th>
+              <th class="num">Inicio</th>
+              <th>Etapa</th>
+              <th class="num">Vertido</th>
+              <th class="num">Acumulado</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="st : ${brewSession.snapshotSteps}"
+                th:attr="data-step-start=${st.startSeconds}"
+                th:style="${currentStep != null and currentStep.order == st.order ? 'background: rgba(214, 152, 92, 0.14);' : ''}">
+              <td class="num"><strong th:text="${st.order}">1</strong></td>
+              <td class="num tabular" th:text="${st.startFormatted}">0:00</td>
+              <td>
+                <strong th:text="${st.title}">Preinfusión</strong>
+                <div class="field-hint" th:text="${st.instruction}">Instrucción</div>
+              </td>
+              <td class="num tabular" th:text="${st.waterDoseFormatted}">45 g</td>
+              <td class="num tabular"><strong th:text="${st.cumulativeWaterFormatted}">45 g</strong></td>
+              <td>
+                <span th:if="${handledStepOrders != null and #sets.contains(handledStepOrders, st.order)}"
+                      class="badge badge-measured">Registrado</span>
+                <span th:if="${currentStep != null and currentStep.order == st.order}"
+                      class="badge badge-planned">Paso actual</span>
+                <span th:if="${(handledStepOrders == null or !#sets.contains(handledStepOrders, st.order)) and (currentStep == null or currentStep.order != st.order)}"
+                      class="field-hint">Pendiente</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- CONTROLES DE ETAPA ACTUAL + CIERRE DE SESIÓN (EN PROGRESO) -->
+    <div th:if="${brewSession.inProgress}" class="grid-2" style="margin-top: 1rem;">
+      <div class="surface-card">
+        <div th:if="${currentStep != null}">
+          <div class="cluster" style="justify-content: space-between;">
+            <span class="badge badge-planned" th:text="${'Etapa actual #' + currentStep.order}">Etapa #1</span>
+            <span class="tabular" style="font-weight:600;"
+                  th:text="${'Inicio objetivo: ' + currentStep.startFormatted}">0:00</span>
+          </div>
+          <h3 style="margin-top:0.45rem; font-size:1.15rem;" th:text="${currentStep.title}">Preinfusión</h3>
+          <p style="font-size:0.94rem; color: var(--text-secondary);" th:text="${currentStep.instruction}">Instrucción</p>
+          <div class="cluster" style="margin-bottom:0.85rem;">
+            <span class="badge badge-planned tabular" th:text="${'Vertido paso: ' + currentStep.waterDoseFormatted}">45 g</span>
+            <span class="badge badge-planned tabular" th:text="${'Acumulado previsto: ' + currentStep.cumulativeWaterFormatted}">45 g</span>
+          </div>
+
+          <form method="post" th:action="@{/app/preparacion}" class="stack-sm" data-once>
+            <input type="hidden" name="action" value="completeStep">
+            <input type="hidden" name="sessionId" th:value="${brewSession.id}">
+            <input type="hidden" name="idempotencyKey" th:value="${'STEP-' + currentStep.order + '-' + actionNonce}">
+
+            <div class="form-grid">
+              <div class="field">
+                <label class="field-label" for="step-actual-water">Agua acumulada real medida (g)</label>
+                <input class="input tabular" id="step-actual-water" name="stepActualWaterG" type="number" step="0.1" min="0"
+                       th:value="${currentStep.cumulativeWaterG != null ? currentStep.cumulativeWaterG : currentStep.waterDoseG}">
+              </div>
+              <div class="field">
+                <label class="field-label" for="step-notes">Observación del paso (opcional)</label>
+                <input class="input" id="step-notes" name="stepNotes" type="text" placeholder="Ej. Flujo estable">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-sage"
+                    th:text="${'✓ Marcar etapa #' + currentStep.order + ' completada'}">Completar etapa</button>
+          </form>
+
+          <form method="post" th:action="@{/app/preparacion}"
+                class="cluster" style="margin-top:0.65rem; padding-top:0.65rem; border-top:1px solid var(--border-hairline);" data-once>
+            <input type="hidden" name="action" value="skipStep">
+            <input type="hidden" name="sessionId" th:value="${brewSession.id}">
+            <input type="hidden" name="idempotencyKey" th:value="${'SKIP-' + currentStep.order + '-' + actionNonce}">
+            <label class="cluster" style="font-size:0.8rem; cursor:pointer;">
+              <input type="checkbox" name="confirmSkip" value="true" required>
+              <span>Confirmo omitir esta etapa</span>
+            </label>
+            <button type="submit" class="btn btn-ghost btn-sm">Saltar etapa</button>
+          </form>
+        </div>
+
+        <div th:if="${currentStep == null}" class="alert alert-success" style="margin-bottom:0;">
+          <span>Todas las etapas programadas se han registrado. Finaliza la sesión para conservar el tiempo real y observaciones.</span>
+        </div>
+
+        <div th:if="${nextStep != null}"
+             style="margin-top:0.85rem; padding-top:0.75rem; border-top:1px solid var(--border-hairline); font-size:0.84rem; color: var(--text-secondary);">
+          <strong>Siguiente etapa (#<span th:text="${nextStep.order}">2</span> en <span class="tabular" th:text="${nextStep.startFormatted}">0:45</span>):</strong>
+          <span th:text="${nextStep.title}">Siguiente</span> — Acumulado previsto:
+          <span class="tabular" th:text="${nextStep.cumulativeWaterFormatted}">150 g</span>
+        </div>
+      </div>
+
+      <!-- FINALIZAR O CANCELAR SESIÓN (HU-13) -->
+      <div class="surface-card">
+        <h3>Finalizar preparación y guardar valores reales (HU-13)</h3>
+        <p class="field-hint">
+          Distingue los parámetros previstos de la receta frente a lo que realmente ocurrió en taza.
+        </p>
+        <form method="post" th:action="@{/app/preparacion}" class="stack-sm" data-once>
+          <input type="hidden" name="action" value="completeSession">
+          <input type="hidden" name="sessionId" th:value="${brewSession.id}">
+          <input type="hidden" name="idempotencyKey" th:value="${'FINISH-' + actionNonce}">
+
+          <div class="form-grid">
+            <div class="field">
+              <label class="field-label" for="fin-dose">Dosis real medida (g)</label>
+              <input class="input tabular" id="fin-dose" name="actualDoseG" type="number" step="0.1" min="0.1"
+                     th:value="${brewSession.actualDoseG != null ? brewSession.actualDoseG : brewSession.plannedDoseG}">
+            </div>
+            <div class="field">
+              <label class="field-label" for="fin-water">Agua total real vertida (g)</label>
+              <input class="input tabular" id="fin-water" name="actualWaterG" type="number" step="0.5" min="1"
+                     th:value="${brewSession.actualWaterG != null ? brewSession.actualWaterG : brewSession.plannedWaterG}">
+            </div>
+            <div class="field">
+              <label class="field-label" for="fin-temp">Temperatura real (°C)</label>
+              <input class="input tabular" id="fin-temp" name="actualTemperatureC" type="number" step="0.5"
+                     th:value="${brewSession.actualTemperatureC != null ? brewSession.actualTemperatureC : brewSession.plannedTemperatureC}">
+            </div>
+            <div class="field">
+              <label class="field-label" for="fin-grind">Molienda real usada</label>
+              <input class="input" id="fin-grind" name="actualGrindSetting" type="text"
+                     th:value="${brewSession.actualGrindSetting != null ? brewSession.actualGrindSetting : brewSession.plannedGrindSetting}">
+            </div>
+            <div class="field">
+              <label class="field-label" for="fin-time">Tiempo total (s, vacío = usar cronómetro)</label>
+              <input class="input tabular" id="fin-time" name="totalTimeSeconds" type="number" min="1"
+                     placeholder="Automático desde cronómetro">
+            </div>
+            <div class="field">
+              <label class="field-label" for="fin-bev">Peso final bebida en taza (g, opcional)</label>
+              <input class="input tabular" id="fin-bev" name="finalBeverageWeightG" type="number" step="0.5" min="0"
+                     placeholder="No medido = vacío">
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="fin-notes">Observaciones de la extracción</label>
+            <textarea class="input" id="fin-notes" name="notes" rows="2"
+                      placeholder="Ej. Cama plana, aroma floral intenso durante preinfusión."
+                      th:text="${brewSession.notes}"></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary">Finalizar y guardar sesión real</button>
+        </form>
+
+        <form method="post" th:action="@{/app/preparacion}"
+              class="cluster" style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px solid var(--border-hairline);" data-once>
+          <input type="hidden" name="action" value="cancelSession">
+          <input type="hidden" name="sessionId" th:value="${brewSession.id}">
+          <input type="hidden" name="idempotencyKey" th:value="${'CANCEL-' + actionNonce}">
+          <input class="input" name="cancelReason" type="text" style="width:13rem;" placeholder="Motivo de cancelación">
+          <button type="submit" class="btn btn-danger btn-sm">Cancelar preparación</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- RESUMEN PREVISTO VS MEDIDO + EVENTOS INMUTABLES -->
+    <div class="surface-card" style="margin-top:1rem;">
+      <div class="card-header">
+        <h3>Comparativa de la sesión: Previsto (instantánea) vs. Real medido (HU-13)</h3>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Parámetro</th>
+              <th class="num"><span class="badge badge-planned">Previsto (Receta al iniciar)</span></th>
+              <th class="num"><span class="badge badge-measured">Medido (Real en sesión)</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Dosis de café</td>
+              <td class="num tabular" th:text="${brewSession.plannedDoseDisplay}">—</td>
+              <td class="num tabular"><strong th:text="${brewSession.actualDoseDisplay}">—</strong></td>
+            </tr>
+            <tr>
+              <td>Agua total</td>
+              <td class="num tabular" th:text="${brewSession.plannedWaterDisplay}">—</td>
+              <td class="num tabular"><strong th:text="${brewSession.actualWaterDisplay}">—</strong></td>
+            </tr>
+            <tr>
+              <td>Ratio (1:x = agua ÷ dosis)</td>
+              <td class="num tabular" th:text="${brewSession.plannedRatioDisplay}">—</td>
+              <td class="num tabular"><strong th:text="${brewSession.actualRatioDisplay}">—</strong></td>
+            </tr>
+            <tr>
+              <td>Temperatura (°C)</td>
+              <td class="num tabular" th:text="${brewSession.plannedTempDisplay}">—</td>
+              <td class="num tabular"><strong th:text="${brewSession.actualTempDisplay}">—</strong></td>
+            </tr>
+            <tr>
+              <td>Molienda</td>
+              <td th:text="${brewSession.plannedGrindSetting != null ? brewSession.plannedGrindSetting : '—'}">—</td>
+              <td><strong th:text="${brewSession.actualGrindSetting != null ? brewSession.actualGrindSetting : '—'}">—</strong></td>
+            </tr>
+            <tr>
+              <td>Tiempo total / Peso bebida</td>
+              <td class="num tabular" th:text="${brewSession.plannedTargetTimeDisplay}">—</td>
+              <td class="num tabular">
+                <strong th:text="${brewSession.totalTimeDisplay}">—</strong>
+                (Bebida: <span th:text="${brewSession.finalBeverageDisplay}">—</span>)
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p th:if="${brewSession.notes != null and !#strings.isEmpty(brewSession.notes)}"
+         style="margin-top:0.75rem; font-size:0.88rem; color: var(--text-secondary);">
+        <strong>Observaciones:</strong> <span th:text="${brewSession.notes}"></span>
+      </p>
+
+      <!-- CORRECCIÓN AUDITABLE (SOLO EN SESIONES FINALIZADAS) -->
+      <details th:if="${brewSession.completed}" style="margin-top:0.85rem;">
+        <summary style="cursor:pointer; font-weight:600; font-size:0.86rem;">
+          Registrar corrección auditable (conserva el evento en el historial)
+        </summary>
+        <form method="post" th:action="@{/app/preparacion}" class="stack-sm" style="margin-top:0.75rem;" data-once>
+          <input type="hidden" name="action" value="correctSession">
+          <input type="hidden" name="sessionId" th:value="${brewSession.id}">
+          <input type="hidden" name="idempotencyKey" th:value="${'CORR-' + actionNonce}">
+          <div class="form-grid">
+            <div class="field">
+              <label class="field-label" for="corr-dose">Dosis real corregida (g)</label>
+              <input class="input tabular" id="corr-dose" name="actualDoseG" type="number" step="0.1" th:value="${brewSession.actualDoseG}">
+            </div>
+            <div class="field">
+              <label class="field-label" for="corr-water">Agua real corregida (g)</label>
+              <input class="input tabular" id="corr-water" name="actualWaterG" type="number" step="0.5" th:value="${brewSession.actualWaterG}">
+            </div>
+            <div class="field">
+              <label class="field-label" for="corr-temp">Temperatura corregida (°C)</label>
+              <input class="input tabular" id="corr-temp" name="actualTemperatureC" type="number" step="0.5" th:value="${brewSession.actualTemperatureC}">
+            </div>
+            <div class="field">
+              <label class="field-label" for="corr-grind">Molienda corregida</label>
+              <input class="input" id="corr-grind" name="actualGrindSetting" type="text" th:value="${brewSession.actualGrindSetting}">
+            </div>
+            <div class="field">
+              <label class="field-label" for="corr-time">Tiempo total corregido (s)</label>
+              <input class="input tabular" id="corr-time" name="totalTimeSeconds" type="number" min="1" th:value="${brewSession.totalTimeSeconds}">
+            </div>
+            <div class="field">
+              <label class="field-label" for="corr-bev">Peso bebida corregido (g)</label>
+              <input class="input tabular" id="corr-bev" name="finalBeverageWeightG" type="number" step="0.5" th:value="${brewSession.finalBeverageWeightG}">
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="corr-reason">Motivo de la corrección *</label>
+            <input class="input" id="corr-reason" name="correctionReason" type="text" required
+                   placeholder="Ej. Ajuste de lectura de balanza al terminar drenaje">
+          </div>
+          <div>
+            <button type="submit" class="btn btn-secondary btn-sm">Guardar corrección auditable</button>
+          </div>
+        </form>
+      </details>
+
+      <div th:if="${!#lists.isEmpty(brewSession.events)}" style="margin-top:1rem;">
+        <h4 style="margin-bottom:0.4rem;">Registro inmutable de eventos (BrewEvent)</h4>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="num">Tiempo real</th>
+                <th>Evento</th>
+                <th class="num">Objetivo (g)</th>
+                <th class="num">Real (g)</th>
+                <th>Notas</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="ev : ${brewSession.events}">
+                <td class="num tabular"><strong th:text="${ev.elapsedFormatted}">0:00</strong></td>
+                <td>
+                  <span th:text="${ev.typeLabel}">Evento</span>
+                  <span th:if="${ev.stepOrder != null}" th:text="${' (Paso #' + ev.stepOrder + ')'}"></span>
+                </td>
+                <td class="num tabular" th:text="${ev.targetFormatted}">—</td>
+                <td class="num tabular" th:text="${ev.actualFormatted}">—</td>
+                <td th:text="${ev.notes != null and !#strings.isEmpty(ev.notes) ? ev.notes : '—'}">—</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONFIGURAR NUEVA SESIÓN GUIADA -->
+  <section class="surface-card" id="setup-session" aria-labelledby="setup-session-heading">
+    <div class="card-header">
+      <div>
+        <h2 id="setup-session-heading">Configurar nueva sesión guiada</h2>
+        <p class="field-hint" style="margin-bottom:0;">
+          Selecciona la receta y el lote de café/tostión. Se guardará una instantánea inmutable de los pasos de la receta al crear la sesión.
+        </p>
+      </div>
+    </div>
+
+    <div th:if="${#lists.isEmpty(recipes)}" class="empty-state">
+      <p style="margin-bottom:0.75rem;">Necesitas al menos una receta para iniciar el asistente guiado.</p>
+      <a class="btn btn-primary btn-sm" th:href="@{/app/recetas}">Ir a Recetas y Métodos</a>
+    </div>
+
+    <form th:unless="${#lists.isEmpty(recipes)}" method="post" th:action="@{/app/preparacion}" class="stack-md" data-once>
+      <input type="hidden" name="action" value="createSession">
+
+      <div class="form-grid">
+        <div class="field">
+          <label class="field-label" for="prep-recipe">Receta base *</label>
+          <select class="input" id="prep-recipe" name="recipeId" required>
+            <option th:each="r : ${recipes}" th:value="${r.id}"
+                    th:selected="${preselectedRecipeId == r.id}"
+                    th:text="${r.name + ' (' + r.method + ' · ' + r.doseDisplay + '/' + r.waterDisplay + ' · ' + r.ratioDisplay + ')'}">Receta</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="prep-lot">Lote de café</label>
+          <select class="input" id="prep-lot" name="coffeeLotId">
+            <option value="">— Usar el de la receta / ninguno —</option>
+            <option th:each="lot : ${coffeeLots}" th:value="${lot.id}"
+                    th:selected="${preselectedLotId == lot.id}"
+                    th:text="${lot.code + ' — ' + lot.name}">Lote</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="prep-batch">Lote de tostión</label>
+          <select class="input" id="prep-batch" name="roastBatchId">
+            <option value="">— Seleccionar lote de tostión —</option>
+            <option th:each="b : ${roastBatches}" th:value="${b.id}"
+                    th:selected="${preselectedBatchId == b.id}"
+                    th:text="${b.batchCode + ' (' + b.roastDate + ')'}">Tostión</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="prep-dose">Dosis inicial real (g, opcional)</label>
+          <input class="input tabular" id="prep-dose" name="actualDoseG" type="number" step="0.1" min="0.1"
+                 placeholder="Por defecto usa la prevista">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="prep-temp">Temperatura inicial real (°C, opcional)</label>
+          <input class="input tabular" id="prep-temp" name="actualTemperatureC" type="number" step="0.5"
+                 placeholder="Por defecto usa la prevista">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="prep-grind">Molienda inicial real (opcional)</label>
+          <input class="input" id="prep-grind" name="actualGrindSetting" type="text"
+                 placeholder="Por defecto usa la prevista">
+        </div>
+      </div>
+
+      <label class="cluster" style="cursor:pointer; font-size:0.88rem;">
+        <input type="checkbox" name="startImmediately" value="true" checked>
+        <span><strong>Iniciar el cronómetro inmediatamente al crear la sesión</strong></span>
+      </label>
+
+      <div>
+        <button type="submit" class="btn btn-caramel">Abrir sesión en el Asistente →</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- RESUMEN RECIENTE CON ENLACE AL HISTORIAL -->
+  <section th:if="${!#lists.isEmpty(sessionHistory)}" class="surface-card" aria-labelledby="hist-heading">
+    <div class="card-header">
+      <h2 id="hist-heading">Sesiones recientes</h2>
+      <a class="btn btn-secondary btn-sm" th:href="@{/app/historial}">Ver historial completo con filtros →</a>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Receta / Método</th>
+            <th>Café / Tostión</th>
+            <th>Estado</th>
+            <th class="num">Previsto vs. Real</th>
+            <th class="num">Tiempo</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="s : ${sessionHistory}"
+              th:with="sLot=${s.coffeeLotId != null ? lotMap.get(s.coffeeLotId) : null}, sBatch=${s.roastBatchId != null ? batchMap.get(s.roastBatchId) : null}">
+            <td>
+              <div style="font-weight:600;">
+                <span th:text="${s.plannedRecipeName}">Receta</span>
+                <span th:if="${s.demo}" class="badge badge-demo">[DEMO]</span>
+              </div>
+              <div class="field-hint" th:text="${s.plannedMethod}">V60</div>
+            </td>
+            <td>
+              <div th:text="${sLot != null ? sLot.name : '—'}">—</div>
+              <div class="field-hint" th:text="${sBatch != null ? sBatch.batchCode : '—'}">—</div>
+            </td>
+            <td><span class="badge badge-measured" th:text="${s.statusLabel}">Finalizada</span></td>
+            <td class="num tabular">
+              Prev.: <span th:text="${s.plannedDoseDisplay + ' / ' + s.plannedWaterDisplay + ' (' + s.plannedRatioDisplay + ')'}"></span><br>
+              Real: <strong th:text="${s.actualDoseDisplay + ' / ' + s.actualWaterDisplay + ' (' + s.actualRatioDisplay + ')'}"></strong>
+            </td>
+            <td class="num tabular" th:text="${s.totalTimeDisplay}">—</td>
+            <td>
+              <a class="btn btn-secondary btn-sm" th:href="@{/app/preparacion(sessionId=${s.id})}">Ver / Reanudar</a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  var stage = document.getElementById('brew-session-stage');
+  var display = document.getElementById('brew-timer-display');
+  var cue = document.getElementById('live-step-cue');
+  var soundToggle = document.getElementById('toggle-sound-cue');
+  if (!stage || !display) return;
+
+  var status = stage.getAttribute('data-status');
+  var startedMs = parseInt(stage.getAttribute('data-started-ms') || '0', 10);
+  var accumPauseMs = parseInt(stage.getAttribute('data-accum-pause-ms') || '0', 10);
+  var serverNowMs = parseInt(stage.getAttribute('data-server-now-ms') || '0', 10);
+  var stepStartSec = parseInt(stage.getAttribute('data-current-step-start') || '-1', 10);
+  var clientOffsetMs = serverNowMs > 0 ? (Date.now() - serverNowMs) : 0;
+  var cueBeeped = false;
+
+  function formatDuration(totalSeconds) {
+    var s = Math.max(0, Math.floor(totalSeconds));
+    var m = Math.floor(s / 60);
+    var rem = s % 60;
+    return m + ':' + (rem < 10 ? '0' + rem : rem);
+  }
+
+  function playGentleCue() {
+    try {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      var ctx = new AudioCtx();
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 660;
+      gain.gain.value = 0.08;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.18);
+    } catch (e) {}
+  }
+
+  if (status === 'ACTIVE' && startedMs > 0) {
+    function renderTick() {
+      var correctedNow = Date.now() - clientOffsetMs;
+      var elapsedMs = Math.max(0, correctedNow - startedMs - accumPauseMs);
+      var elapsedSec = Math.floor(elapsedMs / 1000);
+      display.textContent = formatDuration(elapsedSec);
+
+      if (cue && stepStartSec >= 0) {
+        var diff = elapsedSec - stepStartSec;
+        if (diff < 0) {
+          cue.textContent = 'Próximo vertido objetivo en ' + (-diff) + ' s (' + formatDuration(stepStartSec) + ').';
+        } else if (diff === 0) {
+          cue.textContent = '¡Momento objetivo del paso actual (' + formatDuration(stepStartSec) + ')!';
+          if (!cueBeeped && soundToggle && soundToggle.checked) {
+            cueBeeped = true;
+            playGentleCue();
+          }
+        } else {
+          cue.textContent = 'Paso actual en ventana (+' + diff + ' s desde inicio objetivo ' + formatDuration(stepStartSec) + ').';
+        }
+      }
+    }
+
+    function loop() {
+      renderTick();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    // Al volver de otra pestaña o suspensión, recalcula inmediatamente desde timestamps
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) renderTick();
+    });
+
+    if (navigator.wakeLock) {
+      try {
+        navigator.wakeLock.request('screen').catch(function () {});
+      } catch (e) {}
+    }
+  }
+})();
+</script>
+
+<footer th:replace="~{fragments/layout :: labFooter}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

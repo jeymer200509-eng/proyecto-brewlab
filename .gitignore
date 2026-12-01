@@ -1,11 +1,17 @@
 # Salida de compilación (Maven escribe directamente en la app desplegada)
 /target/
+**/target/
 /WEB-INF/classes/
 /WEB-INF/lib/
 
 # Configuración local con secretos (credenciales de BD y secreto JWT) y datos locales
 /WEB-INF/config/brewlab.properties
 /WEB-INF/data/
+/data/
+**/data/
+*.mv.db
+*.lock.db
+*.trace.db
 /db/setup.local.sql
 
 # Node / Playwright

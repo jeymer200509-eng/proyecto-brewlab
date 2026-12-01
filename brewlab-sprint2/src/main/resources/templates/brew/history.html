@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body class="immersion module-historial">
+<a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+<header th:replace="~{fragments/layout :: labHeader('historial')}"></header>
+
+<main id="contenido-principal" class="lab-main">
+  <div th:replace="~{fragments/layout :: flashBanner}"></div>
+
+  <header th:replace="~{fragments/layout :: moduleHeading(
+      '06 / HISTORIAL CRONOLÓGICO',
+      'Historial de sesiones de preparación',
+      'Consulte sus preparaciones ordenadas cronológicamente por café, método y estado (HU-14).',
+      'filtros-historial',
+      'Filtrar historial')}">
+  </header>
+
+  <section class="surface-card" id="filtros-historial" aria-labelledby="filters-heading">
+    <div class="card-header">
+      <div>
+        <h2 id="filters-heading">Resumen y filtros de sesiones</h2>
+        <p class="field-hint" style="margin-bottom:0;">
+          Total registradas: <strong class="tabular" th:text="${totalSessionsCount}">0</strong> ·
+          Finalizadas: <strong class="tabular" th:text="${completedCount}">0</strong> ·
+          En curso/pausa: <strong class="tabular" th:text="${inProgressCount}">0</strong>
+        </p>
+      </div>
+      <a class="btn btn-caramel btn-sm" th:href="@{/app/preparacion(new='true')}">+ Nueva preparación guiada</a>
+    </div>
+
+    <form method="get" th:action="@{/app/historial}" class="stack-sm">
+      <div class="form-grid">
+        <div class="field">
+          <label class="field-label" for="hist-coffee">Lote de café</label>
+          <select class="input" id="hist-coffee" name="coffeeLotId">
+            <option value="">Todos los cafés</option>
+            <option th:each="lot : ${coffeeLots}" th:value="${lot.id}"
+                    th:selected="${filterCoffeeLotId == lot.id}"
+                    th:text="${lot.code + ' — ' + lot.name}">Café</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="hist-method">Método</label>
+          <select class="input" id="hist-method" name="method">
+            <option value="">Todos los métodos</option>
+            <option th:each="m : ${methods}" th:value="${m}"
+                    th:selected="${filterMethod != null and #strings.equalsIgnoreCase(filterMethod, m)}"
+                    th:text="${m}">Método</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="hist-status">Estado</label>
+          <select class="input" id="hist-status" name="status">
+            <option value="">Todos los estados</option>
+            <option value="COMPLETED" th:selected="${filterStatus == 'COMPLETED'}">Finalizada</option>
+            <option value="ACTIVE" th:selected="${filterStatus == 'ACTIVE'}">En curso</option>
+            <option value="PAUSED" th:selected="${filterStatus == 'PAUSED'}">En pausa</option>
+            <option value="PREPARED" th:selected="${filterStatus == 'PREPARED'}">Preparada</option>
+            <option value="CANCELLED" th:selected="${filterStatus == 'CANCELLED'}">Cancelada</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="hist-q">Buscar receta o notas</label>
+          <input class="input" id="hist-q" name="q" type="text"
+                 th:value="${filterQuery}" placeholder="Ej. V60, floral, cama plana">
+        </div>
+      </div>
+
+      <div class="cluster">
+        <button type="submit" class="btn btn-primary btn-sm">Aplicar filtros</button>
+        <a class="btn btn-ghost btn-sm" th:href="@{/app/historial}">Limpiar filtros</a>
+      </div>
+    </form>
+  </section>
+
+  <section class="surface-card" aria-labelledby="history-list-heading">
+    <div class="card-header">
+      <h2 id="history-list-heading">Sesiones encontradas (<span class="tabular" th:text="${#lists.size(sessions)}">0</span>)</h2>
+    </div>
+
+    <div th:if="${#lists.isEmpty(sessions)}" class="empty-state">
+      <h3>No se encontraron sesiones con los criterios actuales</h3>
+      <p style="font-size:0.86rem; color: var(--text-secondary);">
+        Prueba limpiando los filtros o inicia una nueva preparación guiada desde el Asistente.
+      </p>
+      <a class="btn btn-caramel btn-sm" th:href="@{/app/preparacion(new='true')}">Iniciar preparación</a>
+    </div>
+
+    <div th:unless="${#lists.isEmpty(sessions)}" class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Fecha / Hora</th>
+            <th>Receta / Método</th>
+            <th>Café / Tostión</th>
+            <th>Estado</th>
+            <th class="num">Previsto</th>
+            <th class="num">Real Medido</th>
+            <th class="num">Tiempo / Bebida</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="s : ${sessions}"
+              th:with="sLot=${s.coffeeLotId != null ? lotMap.get(s.coffeeLotId) : null}, sBatch=${s.roastBatchId != null ? batchMap.get(s.roastBatchId) : null}">
+            <td class="tabular" th:text="${s.createdAtFormatted(zoneId)}">fecha</td>
+            <td>
+              <div style="font-weight:650;">
+                <span th:text="${s.plannedRecipeName}">Receta</span>
+                <span th:if="${s.demo}" class="badge badge-demo">[DEMO]</span>
+              </div>
+              <div class="field-hint" th:text="${s.plannedMethod}">V60</div>
+            </td>
+            <td>
+              <div th:text="${sLot != null ? sLot.code + ' — ' + sLot.name : '—'}">—</div>
+              <div class="field-hint" th:text="${sBatch != null ? 'Tostión ' + sBatch.batchCode + ' (' + sBatch.roastDate + ')' : '—'}">—</div>
+            </td>
+            <td><span class="badge badge-measured" th:text="${s.statusLabel}">Finalizada</span></td>
+            <td class="num tabular">
+              <div th:text="${s.plannedDoseDisplay + ' / ' + s.plannedWaterDisplay}">—</div>
+              <div class="field-hint" th:text="${s.plannedRatioDisplay + ' · ' + s.plannedTempDisplay}">—</div>
+            </td>
+            <td class="num tabular">
+              <div><strong th:text="${s.actualDoseDisplay + ' / ' + s.actualWaterDisplay}">—</strong></div>
+              <div class="field-hint" th:text="${s.actualRatioDisplay + ' · ' + s.actualTempDisplay}">—</div>
+            </td>
+            <td class="num tabular">
+              <div><strong th:text="${s.totalTimeDisplay}">—</strong></div>
+              <div class="field-hint" th:text="${'Bebida: ' + s.finalBeverageDisplay}">—</div>
+            </td>
+            <td>
+              <a class="btn btn-secondary btn-sm" th:href="@{/app/preparacion(sessionId=${s.id})}">Ver detalle</a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: labFooter}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

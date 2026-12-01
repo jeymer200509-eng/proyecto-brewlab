@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body class="immersion module-cafes">
+<a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+<header th:replace="~{fragments/layout :: labHeader('cafes')}"></header>
+
+<main id="contenido-principal" class="lab-main">
+  <div th:replace="~{fragments/layout :: flashBanner}"></div>
+
+  <header th:replace="~{fragments/layout :: moduleHeading(
+      '02 / ARCHIVO DE MUESTRAS',
+      'Biblioteca de cafés',
+      'Cada origen tiene una historia. Registre sus lotes y siga la evolución de cada tostión.',
+      'form-cafe',
+      'Registrar muestra')}">
+  </header>
+
+  <section class="surface-card" aria-labelledby="busqueda-cafes-heading">
+    <div class="card-header">
+      <div>
+        <h2 id="busqueda-cafes-heading">Lotes de café registrados</h2>
+        <p class="field-hint" style="margin-bottom:0;">
+          Muestras propias del usuario autenticado. Los días desde tostión se calculan respecto a hoy (<span class="tabular" th:text="${todayFormatted}">hoy</span>).
+        </p>
+      </div>
+      <form method="get" th:action="@{/app/cafes}" class="cluster">
+        <label class="sr-only" for="search-q">Buscar por código, nombre, origen, variedad o proceso</label>
+        <input class="input" id="search-q" name="q" type="search" style="width:16rem;"
+               th:value="${query}" placeholder="Buscar origen, variedad, código…">
+        <label class="cluster" style="font-size:0.82rem; cursor:pointer;">
+          <input type="checkbox" name="archived" value="true" th:checked="${showArchived}" onchange="this.form.submit()">
+          <span>Incluir archivados</span>
+        </label>
+        <button type="submit" class="btn btn-secondary btn-sm">Filtrar</button>
+        <a th:if="${(query != null and !#strings.isEmpty(query)) or showArchived}"
+           class="btn btn-ghost btn-sm" th:href="@{/app/cafes}">Limpiar</a>
+      </form>
+    </div>
+
+    <div th:if="${#lists.isEmpty(lots)}" class="empty-state">
+      <h3>Aún no hay lotes de café registrados</h3>
+      <p style="color: var(--text-secondary); font-size:0.88rem;">
+        Registra un lote de café abajo. Los campos desconocidos pueden dejarse en blanco y se conservarán como dato no registrado (—).
+      </p>
+    </div>
+
+    <div th:unless="${#lists.isEmpty(lots)}" class="sample-archive">
+      <article th:each="lot : ${lots}" class="sample-file">
+        <div class="record-cell record-cell-1">
+          <span class="record-label">Identidad de muestra</span>
+          <div>
+            <code class="num" th:text="${lot.code}">COL-01</code>
+            <span th:if="${lot.demo}" class="badge badge-demo">[DEMO]</span>
+            <span th:if="${lot.archived}" class="badge badge-warn">Archivado</span>
+          </div>
+          <a th:href="@{/app/cafes/lote(id=${lot.id})}"
+             style="font-weight:650; color: var(--text-primary); text-decoration:underline;"
+             th:text="${lot.name}">Nombre</a>
+        </div>
+
+        <div class="record-cell record-cell-2">
+          <span class="record-label">Origen y finca</span>
+          <div th:text="${lot.originDisplay}">Colombia</div>
+          <div class="field-hint">
+            Finca: <span th:text="${lot.farm != null ? lot.farm : '—'}">—</span> ·
+            Prod.: <span th:text="${lot.producer != null ? lot.producer : '—'}">—</span>
+          </div>
+        </div>
+
+        <div class="record-cell record-cell-3">
+          <span class="record-label">Variedad y proceso</span>
+          <div th:text="${lot.variety != null ? lot.variety : '—'}">—</div>
+          <div class="field-hint">Proceso: <span th:text="${lot.process != null ? lot.process : '—'}">—</span></div>
+        </div>
+
+        <div class="record-cell record-cell-4">
+          <span class="record-label">Altitud</span>
+          <span th:text="${lot.altitudeDisplay}">—</span>
+        </div>
+
+        <div class="record-cell record-cell-5">
+          <span class="record-label">Tostiones y edad</span>
+          <th:block th:with="bList=${batchesByLot.get(lot.id)}">
+            <span th:if="${bList == null or #lists.isEmpty(bList)}" class="field-hint">Sin lotes de tostión asociados</span>
+            <div th:if="${bList != null and !#lists.isEmpty(bList)}" class="stack-sm">
+              <div th:each="bv : ${bList}" class="cluster" style="font-size:0.82rem;">
+                <code class="num" th:text="${bv.batch.batchCode}">T-01</code>
+                <span class="tabular" th:text="${'(' + bv.batch.roastDate + ')'}">(fecha)</span>
+                <span th:if="${bv.age.future}" class="badge badge-warn"
+                      th:text="${'Fecha futura (' + bv.age.days + ' d)'}">Fecha futura</span>
+                <span th:unless="${bv.age.future}" class="badge badge-measured tabular"
+                      th:text="${bv.age.days + ' días desde tostión'}">0 días desde tostión</span>
+              </div>
+            </div>
+          </th:block>
+        </div>
+
+        <div class="record-cell record-cell-6">
+          <span class="record-label">Acciones</span>
+          <div class="cluster">
+            <a class="btn btn-primary btn-sm" th:href="@{/app/cafes/lote(id=${lot.id})}">
+              Abrir ficha / Tostiones
+            </a>
+            <a class="btn btn-secondary btn-sm" th:href="@{/app/cafes(editId=${lot.id})} + '#form-cafe'">
+              Editar
+            </a>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="surface-card" id="form-cafe" aria-labelledby="nuevo-cafe-heading">
+    <div class="card-header">
+      <div>
+        <h2 id="nuevo-cafe-heading"
+            th:text="${editLot != null and editLot.id != null ? 'Editar lote de café: ' + editLot.name : 'Registrar nuevo lote de café'}">
+          Registrar nuevo lote de café
+        </h2>
+        <p class="field-hint" style="margin-bottom:0;">
+          Solo el código y el nombre son obligatorios. Cualquier campo desconocido se conserva vacío (—).
+        </p>
+      </div>
+      <a th:if="${editLot != null}" class="btn btn-ghost btn-sm" th:href="@{/app/cafes}">Cancelar edición</a>
+    </div>
+
+    <form method="post" th:action="@{/app/cafes}" class="stack-md" data-once>
+      <input type="hidden" name="action" value="saveLot">
+      <input th:if="${editLot != null and editLot.id != null}" type="hidden" name="id" th:value="${editLot.id}">
+
+      <div class="form-grid">
+        <div class="field">
+          <label class="field-label" for="lot-code">Código interno / muestra *</label>
+          <input class="input" id="lot-code" name="code" type="text" required maxlength="64"
+                 th:value="${editLot != null ? editLot.code : ''}" placeholder="Ej. COL-HUI-01">
+          <span class="field-error" th:if="${lotErrors != null and lotErrors.containsKey('code')}"
+                th:text="${lotErrors.get('code')}"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="lot-name">Nombre o denominación *</label>
+          <input class="input" id="lot-name" name="name" type="text" required maxlength="180"
+                 th:value="${editLot != null ? editLot.name : ''}" placeholder="Ej. Finca El Mirador — Pink Bourbon">
+          <span class="field-error" th:if="${lotErrors != null and lotErrors.containsKey('name')}"
+                th:text="${lotErrors.get('name')}"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="lot-country">País</label>
+          <input class="input" id="lot-country" name="country" type="text" maxlength="100"
+                 th:value="${editLot != null ? editLot.country : ''}" placeholder="Ej. Colombia">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="lot-region">Departamento / Región</label>
+          <input class="input" id="lot-region" name="region" type="text" maxlength="100"
+                 th:value="${editLot != null ? editLot.region : ''}" placeholder="Ej. Huila">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="lot-municipality">Municipio</label>
+          <input class="input" id="lot-municipality" name="municipality" type="text" maxlength="100"
+                 th:value="${editLot != null ? editLot.municipality : ''}" placeholder="Ej. Palestina">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="lot-farm">Finca</label>
+          <input class="input" id="lot-farm" name="farm" type="text" maxlength="140"
+                 th:value="${editLot != null ? editLot.farm : ''}" placeholder="Ej. El Mirador">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="lot-producer">Productor</label>
+          <input class="input" id="lot-producer" name="producer" type="text" maxlength="140"
+                 th:value="${editLot != null ? editLot.producer : ''}">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="lot-species">Especie</label>
+          <input class="input" id="lot-species" name="species" type="text" maxlength="80"
+                 th:value="${editLot != null ? editLot.species : ''}" placeholder="Ej. Coffea arabica">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="lot-variety">Variedad</label>
+          <input class="input" id="lot-variety" name="variety" type="text" maxlength="140"
+                 th:value="${editLot != null ? editLot.variety : ''}" placeholder="Ej. Pink Bourbon, Caturra">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="lot-process">Proceso</label>
+          <input class="input" id="lot-process" name="process" type="text" maxlength="120"
+                 th:value="${editLot != null ? editLot.process : ''}" placeholder="Ej. Lavado, Natural, Honey">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="lot-alt-min">Altitud mínima (m s. n. m.)</label>
+          <input class="input tabular" id="lot-alt-min" name="altitudeMin" type="number" min="0" max="3500"
+                 th:value="${editLot != null ? editLot.altitudeMin : ''}">
+          <span class="field-error" th:if="${lotErrors != null and lotErrors.containsKey('altitudeMin')}"
+                th:text="${lotErrors.get('altitudeMin')}"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="lot-alt-max">Altitud máxima (m s. n. m.)</label>
+          <input class="input tabular" id="lot-alt-max" name="altitudeMax" type="number" min="0" max="3500"
+                 th:value="${editLot != null ? editLot.altitudeMax : ''}">
+          <span class="field-error" th:if="${lotErrors != null and lotErrors.containsKey('altitudeMax')}"
+                th:text="${lotErrors.get('altitudeMax')}"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="lot-harvest">Cosecha / Año</label>
+          <input class="input" id="lot-harvest" name="harvest" type="text" maxlength="40"
+                 th:value="${editLot != null ? editLot.harvest : ''}" placeholder="Ej. 2026-A">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="lot-received">Fecha de recepción</label>
+          <input class="input tabular" id="lot-received" name="receivedOn" type="date"
+                 th:value="${editLot != null ? editLot.receivedOn : ''}">
+          <span class="field-error" th:if="${lotErrors != null and lotErrors.containsKey('receivedOn')}"
+                th:text="${lotErrors.get('receivedOn')}"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="lot-moisture">Humedad café verde (%)</label>
+          <input class="input tabular" id="lot-moisture" name="moisturePct" type="number" step="0.1" min="0" max="40"
+                 th:value="${editLot != null ? editLot.moisturePct : ''}" placeholder="Opcional, ej. 10.8">
+          <span class="field-error" th:if="${lotErrors != null and lotErrors.containsKey('moisturePct')}"
+                th:text="${lotErrors.get('moisturePct')}"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="lot-density">Densidad café verde (g/L)</label>
+          <input class="input tabular" id="lot-density" name="density" type="number" step="1" min="1"
+                 th:value="${editLot != null ? editLot.density : ''}" placeholder="Opcional, ej. 710">
+          <span class="field-error" th:if="${lotErrors != null and lotErrors.containsKey('density')}"
+                th:text="${lotErrors.get('density')}"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="lot-screen">Tamaño de criba / malla</label>
+          <input class="input" id="lot-screen" name="screenSize" type="text" maxlength="40"
+                 th:value="${editLot != null ? editLot.screenSize : ''}" placeholder="Opcional, ej. Malla 16-18">
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="lot-notes">Notas de origen y trazabilidad</label>
+        <textarea class="input" id="lot-notes" name="notes" rows="2"
+                  th:text="${editLot != null ? editLot.notes : ''}"></textarea>
+      </div>
+
+      <div class="cluster">
+        <button type="submit" class="btn btn-primary">Guardar lote de café</button>
+      </div>
+    </form>
+  </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: labFooter}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body class="immersion module-recetas">
+<a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+<header th:replace="~{fragments/layout :: labHeader('recetas')}"></header>
+
+<main id="contenido-principal" class="lab-main">
+  <div th:replace="~{fragments/layout :: flashBanner}"></div>
+
+  <header th:replace="~{fragments/layout :: moduleHeading(
+      '04 / SECUENCIA DE EXTRACCIÓN',
+      'Editor de protocolo y vertidos',
+      'Cada paso define una intención. Revise tiempos, cantidades y coherencia antes de preparar.',
+      'pasos-receta',
+      'Revisar pasos')}">
+  </header>
+
+  <section class="surface-card" aria-labelledby="recipe-header-heading">
+    <div class="card-header">
+      <div>
+        <div class="cluster">
+          <a class="btn btn-ghost btn-sm" th:href="@{/app/recetas}">← Volver a Recetas</a>
+          <span class="badge badge-planned" th:text="${recipe.method}">V60</span>
+          <span class="badge badge-planned tabular" th:text="${'Ratio previsto ' + recipe.ratioDisplay}">1:16,7</span>
+          <span th:if="${recipe.demo}" class="badge badge-demo">[DEMO]</span>
+        </div>
+        <h2 id="recipe-header-heading" style="margin-top:0.35rem;" th:text="${recipe.name}">Nombre receta</h2>
+        <p class="field-hint" style="margin-bottom:0;">
+          Fórmula: <code class="num" th:text="${ratioFormula}">ratio</code> →
+          <strong class="tabular" th:text="${recipe.waterDisplay + ' ÷ ' + recipe.doseDisplay + ' = ' + recipe.ratioDisplay}">250 g ÷ 15 g</strong>
+          <span th:if="${linkedLot != null}" th:text="${' · Café: ' + linkedLot.code + ' — ' + linkedLot.name}"></span>
+        </p>
+      </div>
+
+      <div class="cluster">
+        <a class="btn btn-caramel btn-sm" th:href="@{/app/preparacion(recipeId=${recipe.id})}">
+          Ejecutar en Brew Assistant →
+        </a>
+        <form method="post" th:action="@{/app/recetas}" style="display:inline;">
+          <input type="hidden" name="action" value="duplicateRecipe">
+          <input type="hidden" name="id" th:value="${recipe.id}">
+          <button type="submit" class="btn btn-secondary btn-sm">Duplicar receta</button>
+        </form>
+        <form method="post" th:action="@{/app/recetas}" style="display:inline;">
+          <input type="hidden" name="action" value="deleteRecipe">
+          <input type="hidden" name="id" th:value="${recipe.id}">
+          <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+        </form>
+      </div>
+    </div>
+
+    <div th:if="${!#lists.isEmpty(coherenceWarnings)}" class="alert alert-warn" role="status">
+      <div>
+        <strong>Avisos de coherencia de la receta (no bloquean pruebas manuales, HU-11):</strong>
+        <ul style="margin:0.35rem 0 0 1.1rem; padding:0;">
+          <li th:each="w : ${coherenceWarnings}" th:text="${w}">Aviso</li>
+        </ul>
+      </div>
+    </div>
+
+    <details>
+      <summary style="cursor:pointer; font-weight:600; font-size:0.9rem;">
+        Editar parámetros previstos de la cabecera (dosis, agua, temperatura, molienda, café y equipo)
+      </summary>
+      <form method="post" th:action="@{/app/recetas}" class="stack-md" style="margin-top:0.9rem;">
+        <input type="hidden" name="action" value="saveRecipe">
+        <input type="hidden" name="id" th:value="${recipe.id}">
+
+        <div class="form-grid">
+          <div class="field">
+            <label class="field-label" for="edit-name">Nombre *</label>
+            <input class="input" id="edit-name" name="name" type="text" required th:value="${recipe.name}">
+          </div>
+          <div class="field">
+            <label class="field-label" for="edit-method">Método *</label>
+            <input class="input" id="edit-method" name="method" type="text" required th:value="${recipe.method}">
+          </div>
+          <div class="field">
+            <label class="field-label" for="edit-dose">Dosis prevista (g) *</label>
+            <input class="input tabular" id="edit-dose" name="doseG" type="number" step="0.1" min="0.1" required th:value="${recipe.doseG}">
+          </div>
+          <div class="field">
+            <label class="field-label" for="edit-water">Agua total prevista (g) *</label>
+            <input class="input tabular" id="edit-water" name="waterG" type="number" step="1" min="1" required th:value="${recipe.waterG}">
+          </div>
+          <div class="field">
+            <label class="field-label" for="edit-temp">Temperatura objetivo (°C)</label>
+            <input class="input tabular" id="edit-temp" name="temperatureC" type="number" step="0.5" th:value="${recipe.temperatureC}">
+          </div>
+          <div class="field">
+            <label class="field-label" for="edit-grind">Molienda prevista</label>
+            <input class="input" id="edit-grind" name="grindSetting" type="text" th:value="${recipe.grindSetting}">
+          </div>
+          <div class="field">
+            <label class="field-label" for="edit-tmin">Tiempo mín. (s)</label>
+            <input class="input tabular" id="edit-tmin" name="targetTimeMinS" type="number" min="0" th:value="${recipe.targetTimeMinS}">
+          </div>
+          <div class="field">
+            <label class="field-label" for="edit-tmax">Tiempo máx. (s)</label>
+            <input class="input tabular" id="edit-tmax" name="targetTimeMaxS" type="number" min="0" th:value="${recipe.targetTimeMaxS}">
+          </div>
+          <div class="field">
+            <label class="field-label" for="edit-lot">Lote de café asociado</label>
+            <select class="input" id="edit-lot" name="coffeeLotId">
+              <option value="">— Ninguno —</option>
+              <option th:each="lot : ${coffeeLots}" th:value="${lot.id}"
+                      th:selected="${recipe.coffeeLotId == lot.id}"
+                      th:text="${lot.code + ' — ' + lot.name}">Lote</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="edit-batch">Lote de tostión</label>
+            <select class="input" id="edit-batch" name="roastBatchId">
+              <option value="">— Ninguno —</option>
+              <option th:each="b : ${roastBatches}" th:value="${b.id}"
+                      th:selected="${recipe.roastBatchId == b.id}"
+                      th:text="${b.batchCode + ' (' + b.roastDate + ')'}">Tostión</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="edit-wp">Perfil de agua previsto</label>
+            <select class="input" id="edit-wp" name="waterProfileId">
+              <option value="">— Ninguno —</option>
+              <option th:each="wp : ${waterProfiles}" th:value="${wp.id}"
+                      th:selected="${recipe.waterProfileId == wp.id}"
+                      th:text="${wp.name + ' (' + wp.tdsDisplay + ')'}">Agua</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field" th:if="${!#lists.isEmpty(equipmentList)}">
+          <span class="field-label">Equipos previstos</span>
+          <div class="cluster">
+            <label th:each="equip : ${equipmentList}" class="cluster"
+                   style="font-size:0.84rem; padding:0.3rem 0.6rem; border:1px solid var(--border-hairline); border-radius:6px; cursor:pointer;">
+              <input type="checkbox" name="equipmentIds" th:value="${equip.id}"
+                     th:checked="${#lists.contains(recipe.equipmentIds, equip.id)}">
+              <span th:text="${equip.typeLabel + ': ' + equip.name}">Equipo</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="edit-notes">Notas</label>
+          <textarea class="input" id="edit-notes" name="notes" rows="2" th:text="${recipe.notes}"></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-sm">Guardar cabecera de receta</button>
+      </form>
+    </details>
+  </section>
+
+  <!-- HU-11: PASOS DE VERTIDO ORDENADOS -->
+  <section class="surface-card" id="pasos-receta" aria-labelledby="steps-heading">
+    <div class="card-header">
+      <div>
+        <h2 id="steps-heading">Pasos ordenados de vertido (HU-11)</h2>
+        <p class="field-hint" style="margin-bottom:0;">
+          Crea, edita, duplica, reordena (↑/↓) o elimina etapas. Cada paso define inicio objetivo, duración opcional, agua del paso y agua acumulada objetivo.
+        </p>
+      </div>
+      <span class="badge badge-planned tabular" th:text="${'Agua total prevista: ' + recipe.waterDisplay}">250 g</span>
+    </div>
+
+    <div th:if="${#lists.isEmpty(recipe.steps)}" class="empty-state" style="margin-bottom:1rem;">
+      <p style="margin:0; font-size:0.86rem; color: var(--text-secondary);">
+        Esta receta aún no tiene pasos. Agrega el primer paso (ej. Preinfusión en 0:00) abajo.
+      </p>
+    </div>
+
+    <div th:unless="${#lists.isEmpty(recipe.steps)}" class="table-wrap" style="margin-bottom:1rem;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="num">#</th>
+            <th class="num">Inicio / Duración</th>
+            <th>Etapa e Instrucción</th>
+            <th class="num">Agua del paso</th>
+            <th class="num">Agua acumulada</th>
+            <th class="num">Tolerancia</th>
+            <th>Ordenar / Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="step, st : ${recipe.steps}">
+            <td class="num"><strong th:text="${step.order}">1</strong></td>
+            <td class="num tabular">
+              <div><strong th:text="${step.startFormatted}">0:00</strong> (<span th:text="${step.startSeconds}">0</span> s)</div>
+              <div class="field-hint">Dur.: <span th:text="${step.durationFormatted}">—</span></div>
+            </td>
+            <td>
+              <div style="font-weight:600;" th:text="${step.title}">Preinfusión</div>
+              <div style="font-size:0.84rem; color: var(--text-secondary);" th:text="${step.instruction}">Instrucción</div>
+            </td>
+            <td class="num tabular" th:text="${step.waterDoseFormatted}">45 g</td>
+            <td class="num tabular"><strong th:text="${step.cumulativeWaterFormatted}">45 g</strong></td>
+            <td class="num tabular" th:text="${step.toleranceSeconds != null ? '±' + step.toleranceSeconds + ' s' : '—'}">—</td>
+            <td>
+              <div class="cluster">
+                <form th:if="${!st.first}" method="post" th:action="@{/app/recetas}" style="display:inline;">
+                  <input type="hidden" name="action" value="moveStepUp">
+                  <input type="hidden" name="recipeId" th:value="${recipe.id}">
+                  <input type="hidden" name="stepId" th:value="${step.id}">
+                  <button type="submit" class="btn btn-secondary btn-sm" title="Subir paso">↑</button>
+                </form>
+                <form th:if="${!st.last}" method="post" th:action="@{/app/recetas}" style="display:inline;">
+                  <input type="hidden" name="action" value="moveStepDown">
+                  <input type="hidden" name="recipeId" th:value="${recipe.id}">
+                  <input type="hidden" name="stepId" th:value="${step.id}">
+                  <button type="submit" class="btn btn-secondary btn-sm" title="Bajar paso">↓</button>
+                </form>
+                <a class="btn btn-secondary btn-sm"
+                   th:href="@{/app/recetas/detalle(id=${recipe.id}, editStepId=${step.id})} + '#form-step'">Editar</a>
+                <form method="post" th:action="@{/app/recetas}" style="display:inline;">
+                  <input type="hidden" name="action" value="duplicateStep">
+                  <input type="hidden" name="recipeId" th:value="${recipe.id}">
+                  <input type="hidden" name="stepId" th:value="${step.id}">
+                  <button type="submit" class="btn btn-secondary btn-sm">Duplicar</button>
+                </form>
+                <form method="post" th:action="@{/app/recetas}" style="display:inline;">
+                  <input type="hidden" name="action" value="deleteStep">
+                  <input type="hidden" name="recipeId" th:value="${recipe.id}">
+                  <input type="hidden" name="stepId" th:value="${step.id}">
+                  <button type="submit" class="btn btn-ghost btn-sm">Eliminar</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 id="form-step"
+        th:text="${editStep != null and editStep.id != null ? 'Editar paso: ' + editStep.title : 'Agregar paso temporizado'}">
+      Agregar paso temporizado
+    </h3>
+    <form method="post" th:action="@{/app/recetas}" class="stack-md" data-once>
+      <input type="hidden" name="action" value="saveStep">
+      <input type="hidden" name="recipeId" th:value="${recipe.id}">
+      <input th:if="${editStep != null and editStep.id != null}" type="hidden" name="stepId" th:value="${editStep.id}">
+
+      <div class="form-grid">
+        <div class="field">
+          <label class="field-label" for="step-title">Título de la etapa *</label>
+          <input class="input" id="step-title" name="title" type="text" required maxlength="140"
+                 th:value="${editStep != null ? editStep.title : ''}" placeholder="Ej. Preinfusión / Primer vertido">
+          <span class="field-error" th:if="${stepErrors != null and stepErrors.containsKey('title')}"
+                th:text="${stepErrors.get('title')}"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="step-start">Inicio objetivo (segundos desde 00:00) *</label>
+          <input class="input tabular" id="step-start" name="startSeconds" type="number" min="0" required
+                 th:value="${editStep != null ? editStep.startSeconds : '0'}">
+          <span class="field-error" th:if="${stepErrors != null and stepErrors.containsKey('startSeconds')}"
+                th:text="${stepErrors.get('startSeconds')}"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="step-dur">Duración objetivo (s, opcional)</label>
+          <input class="input tabular" id="step-dur" name="durationSeconds" type="number" min="0"
+                 th:value="${editStep != null ? editStep.durationSeconds : ''}" placeholder="Ej. 45">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="step-water">Agua de este vertido (g, opcional)</label>
+          <input class="input tabular" id="step-water" name="waterDoseG" type="number" step="0.1" min="0"
+                 th:value="${editStep != null ? editStep.waterDoseG : ''}" placeholder="Ej. 45">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="step-cum">Agua acumulada objetivo (g, opcional)</label>
+          <input class="input tabular" id="step-cum" name="cumulativeWaterG" type="number" step="0.1" min="0"
+                 th:value="${editStep != null ? editStep.cumulativeWaterG : ''}" placeholder="Ej. 150">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="step-tol">Tolerancia opcional (± segundos)</label>
+          <input class="input tabular" id="step-tol" name="toleranceSeconds" type="number" min="0"
+                 th:value="${editStep != null ? editStep.toleranceSeconds : ''}" placeholder="Ej. 5">
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="step-instr">Instrucción clara para el usuario *</label>
+        <input class="input" id="step-instr" name="instruction" type="text" required
+               th:value="${editStep != null ? editStep.instruction : ''}"
+               placeholder="Ej. Verter en espiral desde el centro hasta alcanzar 150 g acumulados.">
+        <span class="field-error" th:if="${stepErrors != null and stepErrors.containsKey('instruction')}"
+              th:text="${stepErrors.get('instruction')}"></span>
+      </div>
+
+      <div class="cluster">
+        <button type="submit" class="btn btn-primary btn-sm">Guardar paso</button>
+        <a th:if="${editStep != null}" class="btn btn-ghost btn-sm"
+           th:href="@{/app/recetas/detalle(id=${recipe.id})} + '#pasos-receta'">Cancelar edición de paso</a>
+      </div>
+    </form>
+  </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: labFooter}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

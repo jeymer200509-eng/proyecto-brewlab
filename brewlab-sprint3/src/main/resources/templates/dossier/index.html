@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body class="immersion module-ficha">
+<a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+<header th:replace="~{fragments/layout :: labHeader('ficha')}"></header>
+
+<main id="contenido-principal" class="lab-main">
+  <div th:replace="~{fragments/layout :: flashBanner}"></div>
+
+  <header th:replace="~{fragments/layout :: moduleHeading(
+      '09 / EXPEDIENTE TRAZABLE',
+      'Ficha consolidada de café, receta, preparación y catación',
+      'Vista integral del ciclo completo de un lote de café (HU-19), lista para consulta o impresión.',
+      null,
+      null)}">
+  </header>
+
+  <section class="surface-card" aria-labelledby="dossier-select-heading">
+    <div class="card-header">
+      <div>
+        <h2 id="dossier-select-heading">Seleccionar lote de café</h2>
+        <p class="field-hint" style="margin-bottom:0;">
+          Fecha de corte para cálculo dinámico de edad de tostión: <strong th:text="${todayFormatted}">hoy</strong>.
+        </p>
+      </div>
+      <div class="cluster">
+        <form th:if="${!#lists.isEmpty(allLots)}" method="get" th:action="@{/app/ficha}" class="cluster">
+          <select class="input" name="coffeeLotId" aria-label="Elegir lote de café" onchange="this.form.submit()">
+            <option th:each="l : ${allLots}" th:value="${l.id}"
+                    th:selected="${selectedLot != null and selectedLot.id == l.id}"
+                    th:text="${l.code + ' — ' + l.name}">Lote</option>
+          </select>
+          <button type="submit" class="btn btn-secondary btn-sm">Cargar ficha</button>
+        </form>
+        <button th:if="${selectedLot != null}" type="button" class="btn btn-primary btn-sm" onclick="window.print()">
+          Imprimir / Guardar PDF
+        </button>
+      </div>
+    </div>
+
+    <div th:if="${selectedLot == null}" class="empty-state">
+      <h3>Aún no hay cafés registrados</h3>
+      <p>Registra un lote de café en la Biblioteca para generar su ficha consolidada.</p>
+      <a class="btn btn-primary btn-sm" th:href="@{/app/cafes}">Ir a Biblioteca de Cafés</a>
+    </div>
+  </section>
+
+  <th:block th:if="${selectedLot != null}">
+    <!-- 1. IDENTIDAD DEL CAFÉ Y TOSTIONES -->
+    <section class="surface-card" aria-labelledby="sec-lot-heading">
+      <div class="card-header">
+        <div>
+          <span class="eyebrow ion">01 / IDENTIDAD DEL CAFÉ Y LOTES DE TOSTIÓN</span>
+          <h2 id="sec-lot-heading" style="margin-top:0.25rem;" th:text="${selectedLot.code + ' — ' + selectedLot.name}">Café</h2>
+        </div>
+        <span th:if="${selectedLot.demo}" class="badge badge-demo">[DEMO]</span>
+      </div>
+
+      <div class="grid-4" style="margin-bottom:1rem;">
+        <div>
+          <div class="field-hint">Origen</div>
+          <strong th:text="${selectedLot.originDisplay}">—</strong>
+        </div>
+        <div>
+          <div class="field-hint">Finca / Productor</div>
+          <strong th:text="${(selectedLot.farm != null ? selectedLot.farm : '—') + ' · ' + (selectedLot.producer != null ? selectedLot.producer : '—')}">—</strong>
+        </div>
+        <div>
+          <div class="field-hint">Variedad / Proceso</div>
+          <strong th:text="${(selectedLot.variety != null ? selectedLot.variety : '—') + ' · ' + (selectedLot.process != null ? selectedLot.process : '—')}">—</strong>
+        </div>
+        <div>
+          <div class="field-hint">Altitud / Humedad / Densidad</div>
+          <strong class="tabular" th:text="${selectedLot.altitudeDisplay + ' · ' + selectedLot.moistureDisplay + ' · ' + selectedLot.densityDisplay}">—</strong>
+        </div>
+      </div>
+
+      <h3 style="margin-bottom:0.45rem;">Lotes de tostión asociados (<span class="tabular" th:text="${#lists.size(batchRows)}">0</span>)</h3>
+      <div th:if="${#lists.isEmpty(batchRows)}" class="field-hint">Sin lotes de tostión registrados todavía.</div>
+      <div th:unless="${#lists.isEmpty(batchRows)}" class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th class="num">Fecha tostión</th>
+              <th class="num">Edad hoy</th>
+              <th>Nivel / Tostador</th>
+              <th class="num">Merma / Agtron</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="br : ${batchRows}">
+              <td><strong th:text="${br.batch.batchCode}">RST</strong></td>
+              <td class="num tabular" th:text="${br.batch.roastDate}">fecha</td>
+              <td class="num tabular">
+                <span th:if="${br.age.future}" class="badge badge-warn">Fecha futura</span>
+                <span th:unless="${br.age.future}" th:text="${br.age.days + ' días'}">0 días</span>
+              </td>
+              <td th:text="${(br.batch.roastLevel != null ? br.batch.roastLevel : '—') + ' · ' + (br.batch.roaster != null ? br.batch.roaster : '—')}">—</td>
+              <td class="num tabular" th:text="${br.batch.weightLossDisplay + ' / ' + br.batch.agtronDisplay}">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. RECETAS ASOCIADAS -->
+    <section class="surface-card" aria-labelledby="sec-rec-heading">
+      <div class="card-header">
+        <div>
+          <span class="eyebrow copper">02 / RECETAS Y PROTOCOLOS ASOCIADOS</span>
+          <h2 id="sec-rec-heading" style="margin-top:0.25rem;">Recetas vinculadas (<span class="tabular" th:text="${#lists.size(linkedRecipes)}">0</span>)</h2>
+        </div>
+        <a class="btn btn-secondary btn-sm" th:href="@{/app/recetas(coffeeLotId=${selectedLot.id})} + '#new-recipe'">+ Nueva receta</a>
+      </div>
+      <div th:if="${#lists.isEmpty(linkedRecipes)}" class="field-hint">No hay recetas vinculadas directamente a este lote.</div>
+      <div th:unless="${#lists.isEmpty(linkedRecipes)}" class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Receta / Método</th>
+              <th class="num">Dosis / Agua</th>
+              <th class="num">Ratio</th>
+              <th class="num">Temp. / Molienda</th>
+              <th class="num">Pasos</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="r : ${linkedRecipes}">
+              <td>
+                <a th:href="@{/app/recetas/detalle(id=${r.id})}" style="font-weight:600; text-decoration:underline;" th:text="${r.name}">Receta</a>
+                <span class="badge badge-planned" th:text="${r.method}">V60</span>
+              </td>
+              <td class="num tabular" th:text="${r.doseDisplay + ' / ' + r.waterDisplay}">—</td>
+              <td class="num tabular"><strong th:text="${r.ratioDisplay}">1:16,7</strong></td>
+              <td class="num" th:text="${r.temperatureDisplay + ' · ' + (r.grindSetting != null ? r.grindSetting : '—')}">—</td>
+              <td class="num tabular" th:text="${#lists.size(r.steps)}">0</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. PREPARACIONES EJECUTADAS -->
+    <section class="surface-card" aria-labelledby="sec-sess-heading">
+      <div class="card-header">
+        <div>
+          <span class="eyebrow ion">03 / SESIONES DE PREPARACIÓN EJECUTADAS</span>
+          <h2 id="sec-sess-heading" style="margin-top:0.25rem;">Extracciones registradas (<span class="tabular" th:text="${#lists.size(linkedSessions)}">0</span>)</h2>
+        </div>
+        <a class="btn btn-secondary btn-sm" th:href="@{/app/analisis(coffeeLotId=${selectedLot.id})}">Comparar sesiones →</a>
+      </div>
+      <div th:if="${#lists.isEmpty(linkedSessions)}" class="field-hint">No hay sesiones de preparación asociadas a este lote.</div>
+      <div th:unless="${#lists.isEmpty(linkedSessions)}" class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Receta / Método</th>
+              <th>Tostión</th>
+              <th class="num">Previsto</th>
+              <th class="num">Real Medido</th>
+              <th class="num">Tiempo / Bebida</th>
+              <th>Observaciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="s : ${linkedSessions}"
+                th:with="b=${s.roastBatchId != null ? batchMap.get(s.roastBatchId) : null}">
+              <td class="tabular" th:text="${s.createdAtFormatted(zoneId)}">fecha</td>
+              <td>
+                <a th:href="@{/app/preparacion(sessionId=${s.id})}" style="font-weight:600; text-decoration:underline;"
+                   th:text="${s.plannedRecipeName}">Receta</a>
+                <div class="field-hint" th:text="${s.plannedMethod + ' · ' + s.statusLabel}">V60</div>
+              </td>
+              <td th:text="${b != null ? b.batchCode : '—'}">—</td>
+              <td class="num tabular" th:text="${s.plannedDoseDisplay + ' / ' + s.plannedWaterDisplay + ' (' + s.plannedRatioDisplay + ')'}">—</td>
+              <td class="num tabular"><strong th:text="${s.actualDoseDisplay + ' / ' + s.actualWaterDisplay + ' (' + s.actualRatioDisplay + ')'}">—</strong></td>
+              <td class="num tabular" th:text="${s.totalTimeDisplay + ' · ' + s.finalBeverageDisplay}">—</td>
+              <td th:text="${s.notes != null and !#strings.isEmpty(s.notes) ? s.notes : '—'}">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. EVALUACIONES SENSORIALES + RADAR CONSOLIDADO -->
+    <section class="surface-card" aria-labelledby="sec-sens-heading">
+      <div class="card-header">
+        <div>
+          <span class="eyebrow copper">04 / CATACIONES, DESCRIPTORES Y PERFIL SENSORIAL</span>
+          <h2 id="sec-sens-heading" style="margin-top:0.25rem;">Evaluaciones sensoriales (<span class="tabular" th:text="${#lists.size(linkedAssessments)}">0</span>)</h2>
+        </div>
+        <a class="btn btn-sage btn-sm" th:href="@{/app/catacion(coffeeLotId=${selectedLot.id})} + '#nueva-catacion'">+ Registrar catación</a>
+      </div>
+
+      <div th:if="${#lists.isEmpty(linkedAssessments)}" class="field-hint">
+        Aún no existen evaluaciones sensoriales vinculadas a este lote de café.
+      </div>
+
+      <div th:unless="${#lists.isEmpty(linkedAssessments)}" class="grid-2" style="align-items:start;">
+        <div style="text-align:center;">
+          <svg th:if="${radarChart.radarEligible}" viewBox="0 0 380 380"
+               style="max-width:340px; width:100%; height:auto;" role="img"
+               aria-label="Perfil sensorial consolidado del lote">
+            <polygon th:each="ring : ${radarChart.ringPolygons}" th:attr="points=${ring}"
+                     fill="none" stroke="#34454f" stroke-width="1"/>
+            <line th:each="ax : ${radarChart.axes}" x1="190" y1="190"
+                  th:attr="x2=${ax.endX}, y2=${ax.endY}" stroke="#34454f" stroke-width="1"/>
+            <text th:each="ax : ${radarChart.axes}" th:attr="x=${ax.labelX}, y=${ax.labelY}"
+                  text-anchor="middle" dominant-baseline="middle"
+                  fill="#eaf1f3" font-size="11" font-family="monospace" th:text="${ax.label}">Eje</text>
+            <g th:each="ser : ${radarChart.series}">
+              <polygon th:if="${ser.completeForPolygon}" th:attr="points=${ser.polygonPoints}, stroke=${ser.colorHex}"
+                       fill-opacity="0.15" th:attrappend="fill=${ser.colorHex}" stroke-width="2.2"/>
+            </g>
+          </svg>
+          <div class="field-hint">
+            Escala <strong th:text="${radarChart.scaleLabel}">1-5</strong> ·
+            Muestras graficadas: <strong th:text="${'N = ' + radarChart.sampleSize}">N = 0</strong>
+          </div>
+        </div>
+
+        <div class="stack-sm">
+          <article th:each="a : ${linkedAssessments}"
+                   style="padding:0.85rem; border:1px solid var(--border-hairline); border-radius:10px;">
+            <div class="cluster" style="justify-content:space-between;">
+              <strong th:text="${a.assessedOnDisplay + ' · ' + a.evaluatorName}">Fecha</strong>
+              <span class="badge badge-planned" th:text="${'Escala ' + a.attributeScale}">1-5</span>
+            </div>
+            <div class="field-hint tabular" style="margin-top:0.35rem;">
+              Aroma <strong th:text="${a.fragranceAromaDisplay}">—</strong> ·
+              Sabor <strong th:text="${a.flavorDisplay}">—</strong> ·
+              Acidez <strong th:text="${a.acidityDisplay}">—</strong> ·
+              Dulzor <strong th:text="${a.sweetnessDisplay}">—</strong> ·
+              Cuerpo <strong th:text="${a.bodyTextureDisplay}">—</strong> ·
+              Posgusto <strong th:text="${a.aftertasteDisplay}">—</strong> ·
+              Balance <strong th:text="${a.balanceDisplay}">—</strong>
+            </div>
+            <div class="cluster" style="margin-top:0.4rem;" th:if="${!#lists.isEmpty(a.descriptors)}">
+              <span th:each="ad : ${a.descriptors}" class="badge badge-measured"
+                    th:text="${(ad.descriptor != null ? ad.descriptor.term : ad.descriptorId) + (ad.intensity != null ? ' (' + ad.intensity + ')' : '')}">Nota</span>
+            </div>
+            <p th:if="${a.descriptiveNotes != null}" style="font-size:0.84rem; margin-top:0.4rem;" th:text="${a.descriptiveNotes}"></p>
+            <div th:if="${a.preferenceRecord != null}" class="field-hint"
+                 style="margin-top:0.4rem; padding-top:0.4rem; border-top:1px solid var(--border-hairline);">
+              <strong>Preferencia afectiva (separada):</strong>
+              <span th:text="${a.preferenceRecord.overallLikingDisplay + ' · ' + a.preferenceRecord.wouldRepeatDisplay}">—</span>
+              <span th:if="${a.preferenceRecord.affectiveNotes != null}" th:text="${' — ' + a.preferenceRecord.affectiveNotes}"></span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </th:block>
+</main>
+
+<footer th:replace="~{fragments/layout :: labFooter}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

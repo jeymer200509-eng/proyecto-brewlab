@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Iniciar sesión — BrewLab')}"></head>
+<body class="immersion module-auth">
+<main class="auth-layout">
+  <div class="auth-intro">
+    <span class="eyebrow ion">BREWLAB / SCIENTIFIC IMMERSION · v1.0.0</span>
+    <div style="margin-top:0.35rem;">
+      <a th:href="@{/}" class="field-hint" style="text-decoration:underline;">← Volver a la portada</a>
+    </div>
+    <p class="auth-statement">El café como<br>campo de estudio.</p>
+    <p>Observe el origen. Calibre su equipo.<br>Documente cada muestra con trazabilidad.</p>
+    <div class="auth-orbit" aria-hidden="true"><span>ORIGEN</span><span>CALIBRACIÓN</span><span>TRAZABILIDAD</span></div>
+  </div>
+
+  <section class="auth-card" aria-labelledby="login-heading">
+    <div class="brand-block" style="border-bottom-color: var(--border-hairline); padding-left:0; padding-right:0;">
+      <span class="brand-mark" aria-hidden="true">BL</span>
+      <div>
+        <div class="brand-title" style="color: var(--text-primary);">BrewLab</div>
+        <div class="brand-subtitle" style="color: var(--text-muted);">Spring Boot · MVC · Security · Thymeleaf</div>
+      </div>
+    </div>
+
+    <h1 id="login-heading" style="font-size: 1.35rem; margin-bottom: 0.35rem;">Acceso al laboratorio</h1>
+    <p style="font-size: 0.86rem; color: var(--text-muted); margin-bottom: 1.1rem;">
+      Entre a su espacio de muestras, equipos y control de perfiles mediante JWT en cookie segura <code>HttpOnly</code>.
+    </p>
+
+    <div th:if="${flashMessage != null}" class="alert"
+         th:classappend="${flashType == 'error' ? ' alert-error' : ' alert-info'}" role="status">
+      <span th:text="${flashMessage}">Mensaje</span>
+    </div>
+
+    <div th:if="${errors != null and errors.containsKey('general')}" class="alert alert-error" role="alert">
+      <span th:text="${errors.get('general')}">Error</span>
+    </div>
+
+    <form method="post" th:action="@{/auth/login}" class="stack-md" data-once>
+      <div class="field">
+        <label class="field-label" for="login-email">Correo electrónico</label>
+        <input class="input" id="login-email" name="email" type="email" autocomplete="email" required
+               th:value="${formEmail}">
+        <span class="field-error" th:if="${errors != null and errors.containsKey('email')}"
+              th:text="${errors.get('email')}"></span>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="login-password">Contraseña</label>
+        <input class="input" id="login-password" name="password" type="password" autocomplete="current-password" required>
+        <span class="field-error" th:if="${errors != null and errors.containsKey('password')}"
+              th:text="${errors.get('password')}"></span>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg" style="width: 100%;">Entrar al laboratorio</button>
+    </form>
+
+    <p style="font-size: 0.84rem; color: var(--text-secondary); margin-top: 1.15rem; margin-bottom: 0; text-align: center;">
+      ¿Primera vez en este equipo?
+      <a th:href="@{/auth/registro}" style="color: var(--accent-caramel); font-weight: 600;">
+        Crear perfil de catador/barista
+      </a>
+    </p>
+  </section>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

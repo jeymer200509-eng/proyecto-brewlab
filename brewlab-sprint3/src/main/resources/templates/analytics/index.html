@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body class="immersion module-analisis">
+<a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+<header th:replace="~{fragments/layout :: labHeader('analisis')}"></header>
+
+<main id="contenido-principal" class="lab-main">
+  <div th:replace="~{fragments/layout :: flashBanner}"></div>
+
+  <header th:replace="~{fragments/layout :: moduleHeading(
+      '08 / ANALÍTICA Y COMPARACIÓN',
+      'Comparador honesto de preparaciones',
+      'Compare dos o más sesiones de un mismo café con alertas metodológicas, radar SVG y tabla fuente.',
+      'comparacion-resultados',
+      'Ver comparativa')}">
+  </header>
+
+  <!-- FILTROS COMBINABLES -->
+  <section class="surface-card" aria-labelledby="analytics-filter-heading">
+    <div class="card-header">
+      <div>
+        <h2 id="analytics-filter-heading">Filtros y selección de sesiones (HU-18)</h2>
+        <p class="field-hint" style="margin-bottom:0;">
+          Mostrando <strong class="tabular" th:text="${#lists.size(filteredSessions)}">0</strong> de
+          <strong class="tabular" th:text="${totalSessionCount}">0</strong> sesiones registradas.
+          Marca 2 o más casillas para comparar lado a lado.
+        </p>
+      </div>
+    </div>
+
+    <form method="get" th:action="@{/app/analisis}" class="stack-md">
+      <div class="form-grid">
+        <div class="field">
+          <label class="field-label" for="an-lot">Lote de café</label>
+          <select class="input" id="an-lot" name="coffeeLotId">
+            <option value="">Todos los lotes</option>
+            <option th:each="l : ${coffeeLots}" th:value="${l.id}"
+                    th:selected="${filterLotId == l.id}"
+                    th:text="${l.code + ' — ' + l.name}">Lote</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="an-method">Método</label>
+          <select class="input" id="an-method" name="method">
+            <option value="">Todos los métodos</option>
+            <option th:each="m : ${availableMethods}" th:value="${m}"
+                    th:selected="${filterMethod != null and #strings.equalsIgnoreCase(filterMethod, m)}"
+                    th:text="${m}">Método</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="an-from">Desde fecha</label>
+          <input class="input tabular" id="an-from" name="dateFrom" type="date" th:value="${filterDateFrom}">
+        </div>
+        <div class="field">
+          <label class="field-label" for="an-to">Hasta fecha</label>
+          <input class="input tabular" id="an-to" name="dateTo" type="date" th:value="${filterDateTo}">
+        </div>
+      </div>
+
+      <div th:if="${!#lists.isEmpty(filteredSessions)}" class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Comparar</th>
+              <th>Fecha</th>
+              <th>Receta / Método</th>
+              <th>Café / Tostión</th>
+              <th class="num">Real (Dosis/Agua/Tiempo)</th>
+              <th>Catación</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="s : ${filteredSessions}"
+                th:with="sLot=${s.coffeeLotId != null ? lotMap.get(s.coffeeLotId) : null},
+                         sBatch=${s.roastBatchId != null ? batchMap.get(s.roastBatchId) : null},
+                         sAssess=${latestAssessmentBySession.get(s.id)}">
+              <td>
+                <input type="checkbox" name="compareId" th:value="${s.id}"
+                       th:checked="${selectedCompareIds != null and #sets.contains(selectedCompareIds, s.id)}"
+                       th:aria-label="${'Seleccionar ' + s.plannedRecipeName}">
+              </td>
+              <td class="tabular" th:text="${s.createdAtFormatted(zoneId)}">fecha</td>
+              <td>
+                <strong th:text="${s.plannedRecipeName}">Receta</strong>
+                <div class="field-hint" th:text="${s.plannedMethod}">V60</div>
+              </td>
+              <td>
+                <div th:text="${sLot != null ? sLot.code + ' — ' + sLot.name : '—'}">—</div>
+                <div class="field-hint" th:text="${sBatch != null ? sBatch.batchCode : '—'}">—</div>
+              </td>
+              <td class="num tabular"
+                  th:text="${s.actualDoseDisplay + ' / ' + s.actualWaterDisplay + ' · ' + s.totalTimeDisplay}">—</td>
+              <td>
+                <span th:if="${sAssess != null}" class="badge badge-measured"
+                      th:text="${'Evaluada (' + sAssess.attributeScale + ')'}">Evaluada</span>
+                <span th:if="${sAssess == null}" class="field-hint">Sin catación (—)</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cluster">
+        <button type="submit" class="btn btn-primary btn-sm">Comparar sesiones seleccionadas</button>
+        <a class="btn btn-ghost btn-sm" th:href="@{/app/analisis}">Limpiar filtros</a>
+      </div>
+    </form>
+  </section>
+
+  <!-- RESULTADOS DE COMPARACIÓN (HU-17 y HU-18) -->
+  <section class="surface-card" id="comparacion-resultados" aria-labelledby="compare-heading">
+    <div class="card-header">
+      <div>
+        <h2 id="compare-heading">Comparación lado a lado (N = <span class="tabular" th:text="${comparison.sampleSize}">0</span>)</h2>
+        <p class="field-hint" style="margin-bottom:0;">
+          Variables que difieren entre las sesiones seleccionadas:
+          <strong th:text="${#lists.isEmpty(comparison.changedVariables) ? 'Ninguna variable principal modificada' : #strings.listJoin(comparison.changedVariables, ', ')}">—</strong>
+        </p>
+      </div>
+    </div>
+
+    <!-- ADVERTENCIAS METODOLÓGICAS OBLIGATORIAS (HU-18) -->
+    <div th:if="${!#lists.isEmpty(comparison.contextWarnings)}" class="alert alert-warn" role="status">
+      <div>
+        <strong>Advertencias de comparabilidad e integridad de datos:</strong>
+        <ul style="margin:0.35rem 0 0 1.1rem; padding:0;">
+          <li th:each="w : ${comparison.contextWarnings}" th:text="${w}">Advertencia</li>
+        </ul>
+      </div>
+    </div>
+
+    <div th:if="${comparison.sufficientData}">
+      <!-- TABLA COMPARATIVA PREVISTO / REAL / SENSORIAL -->
+      <div class="table-wrap" style="margin-bottom:1.25rem;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Variable / Atributo</th>
+              <th th:each="item, idx : ${comparison.items}" class="num">
+                <span th:style="${'display:inline-block; width:10px; height:10px; border-radius:99px; margin-right:6px; background:' + item.colorHex + ';'}"></span>
+                <span th:text="${'Sesión #' + (idx.index + 1) + ' — ' + item.session.plannedRecipeName}">Sesión</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Café / Tostión</td>
+              <td th:each="item : ${comparison.items}" class="num"
+                  th:with="l=${item.session.coffeeLotId != null ? lotMap.get(item.session.coffeeLotId) : null},
+                           b=${item.session.roastBatchId != null ? batchMap.get(item.session.roastBatchId) : null}">
+                <div th:text="${l != null ? l.code + ' — ' + l.name : '—'}">—</div>
+                <div class="field-hint" th:text="${b != null ? b.batchCode : '—'}">—</div>
+              </td>
+            </tr>
+            <tr>
+              <td>Método</td>
+              <td th:each="item : ${comparison.items}" class="num" th:text="${item.session.plannedMethod}">V60</td>
+            </tr>
+            <tr>
+              <td>Dosis (Prevista / Real)</td>
+              <td th:each="item : ${comparison.items}" class="num tabular"
+                  th:text="${item.session.plannedDoseDisplay + ' / ' + item.session.actualDoseDisplay}">—</td>
+            </tr>
+            <tr>
+              <td>Agua total (Prevista / Real)</td>
+              <td th:each="item : ${comparison.items}" class="num tabular"
+                  th:text="${item.session.plannedWaterDisplay + ' / ' + item.session.actualWaterDisplay}">—</td>
+            </tr>
+            <tr>
+              <td>Ratio real (1:x)</td>
+              <td th:each="item : ${comparison.items}" class="num tabular"><strong th:text="${item.session.actualRatioDisplay}">—</strong></td>
+            </tr>
+            <tr>
+              <td>Temperatura real (°C)</td>
+              <td th:each="item : ${comparison.items}" class="num tabular" th:text="${item.session.actualTempDisplay}">—</td>
+            </tr>
+            <tr>
+              <td>Molienda real</td>
+              <td th:each="item : ${comparison.items}" class="num"
+                  th:text="${item.session.actualGrindSetting != null ? item.session.actualGrindSetting : '—'}">—</td>
+            </tr>
+            <tr>
+              <td>Tiempo total real / Bebida</td>
+              <td th:each="item : ${comparison.items}" class="num tabular"
+                  th:text="${item.session.totalTimeDisplay + ' · ' + item.session.finalBeverageDisplay}">—</td>
+            </tr>
+            <tr>
+              <td><strong>Sensory: Aroma / Sabor / Acidez / Dulzor</strong></td>
+              <td th:each="item : ${comparison.items}" class="num tabular">
+                <span th:if="${item.assessment != null}"
+                      th:text="${item.assessment.fragranceAromaDisplay + ' / ' + item.assessment.flavorDisplay + ' / ' + item.assessment.acidityDisplay + ' / ' + item.assessment.sweetnessDisplay}">—</span>
+                <span th:if="${item.assessment == null}">—</span>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Sensory: Amargor / Cuerpo / Posgusto / Balance</strong></td>
+              <td th:each="item : ${comparison.items}" class="num tabular">
+                <span th:if="${item.assessment != null}"
+                      th:text="${item.assessment.bitternessDisplay + ' / ' + item.assessment.bodyTextureDisplay + ' / ' + item.assessment.aftertasteDisplay + ' / ' + item.assessment.balanceDisplay}">—</span>
+                <span th:if="${item.assessment == null}">—</span>
+              </td>
+            </tr>
+            <tr>
+              <td>Descriptores identificados</td>
+              <td th:each="item : ${comparison.items}" class="num">
+                <span th:if="${item.assessment != null and !#lists.isEmpty(item.assessment.descriptors)}">
+                  <span th:each="ad : ${item.assessment.descriptors}" class="badge badge-planned" style="margin:2px;"
+                        th:text="${ad.descriptor != null ? ad.descriptor.term : ad.descriptorId}">Nota</span>
+                </span>
+                <span th:if="${item.assessment == null or #lists.isEmpty(item.assessment.descriptors)}">—</span>
+              </td>
+            </tr>
+            <tr>
+              <td>Preferencia afectiva (separada)</td>
+              <td th:each="item : ${comparison.items}" class="num tabular">
+                <span th:if="${item.assessment != null and item.assessment.preferenceRecord != null}"
+                      th:text="${item.assessment.preferenceRecord.overallLikingDisplay + ' · ' + item.assessment.preferenceRecord.wouldRepeatDisplay}">—</span>
+                <span th:if="${item.assessment == null or item.assessment.preferenceRecord == null}">—</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- GRÁFICO RADAR COMPARATIVO SUPERPUESTO (HU-17 + HU-18) -->
+      <div class="grid-2" style="align-items:start;">
+        <div class="surface-card" style="text-align:center;">
+          <h3>Superposición de perfiles sensoriales (SVG)</h3>
+          <p class="field-hint">
+            Escala: <strong th:text="${comparison.radarChart.scaleLabel}">1-5</strong> ·
+            Muestras graficadas: <strong th:text="${'N = ' + comparison.radarChart.sampleSize}">N = 0</strong>
+          </p>
+          <div th:if="${comparison.radarChart.warningMessage != null}" class="alert alert-warn"
+               th:text="${comparison.radarChart.warningMessage}">Aviso</div>
+
+          <svg th:if="${comparison.radarChart.radarEligible}" viewBox="0 0 380 380"
+               style="max-width:350px; width:100%; height:auto;" role="img"
+               aria-label="Comparación radar de perfiles sensoriales">
+            <polygon th:each="ring : ${comparison.radarChart.ringPolygons}" th:attr="points=${ring}"
+                     fill="none" stroke="#34454f" stroke-width="1"/>
+            <line th:each="ax : ${comparison.radarChart.axes}" x1="190" y1="190"
+                  th:attr="x2=${ax.endX}, y2=${ax.endY}" stroke="#34454f" stroke-width="1"/>
+            <text th:each="ax : ${comparison.radarChart.axes}" th:attr="x=${ax.labelX}, y=${ax.labelY}"
+                  text-anchor="middle" dominant-baseline="middle"
+                  fill="#eaf1f3" font-size="11" font-family="monospace" th:text="${ax.label}">Eje</text>
+
+            <g th:each="ser : ${comparison.radarChart.series}">
+              <polygon th:if="${ser.completeForPolygon}" th:attr="points=${ser.polygonPoints}, stroke=${ser.colorHex}"
+                       fill-opacity="0.14" th:attrappend="fill=${ser.colorHex}" stroke-width="2.2"/>
+              <circle th:each="pt : ${ser.points}" th:if="${pt.present}"
+                      th:attr="cx=${pt.x}, cy=${pt.y}, fill=${ser.colorHex}" r="4"/>
+            </g>
+          </svg>
+
+          <div class="cluster" style="justify-content:center; margin-top:0.5rem;">
+            <span th:each="ser : ${comparison.radarChart.series}" class="badge badge-planned"
+                  th:style="${'border-color:' + ser.colorHex + ';'}">
+              <span th:style="${'display:inline-block; width:8px; height:8px; border-radius:99px; margin-right:5px; background:' + ser.colorHex + ';'}"></span>
+              <span th:text="${ser.label}">Serie</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- HIPÓTESIS DETERMINISTAS BASADAS EN REGLAS -->
+        <div class="surface-card">
+          <h3>Hipótesis orientativas de siguiente prueba</h3>
+          <p class="field-hint">
+            Motor determinista explicable: cada sugerencia es una <strong>hipótesis de trabajo</strong>, jamás una causa probada.
+          </p>
+          <div th:each="item : ${comparison.items}" style="margin-bottom:0.85rem;">
+            <div class="eyebrow copper" th:text="${item.session.plannedRecipeName}">Sesión</div>
+            <div th:each="sug : ${suggestionsBySession.get(item.session.id)}"
+                 style="margin-top:0.45rem; padding:0.65rem; border:1px solid var(--border-hairline); border-radius:8px;">
+              <div><strong th:text="${sug.ruleCode + ' · ' + sug.title}">Regla</strong></div>
+              <div class="field-hint" th:text="${sug.observation}">Obs</div>
+              <p style="font-size:0.84rem; margin:0.35rem 0 0.25rem;" th:text="${sug.suggestedHypothesis}">Hipótesis</p>
+              <div class="field-hint"><strong>Siguiente paso sugerido:</strong> <span th:text="${sug.suggestedNextAction}">Acción</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: labFooter}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

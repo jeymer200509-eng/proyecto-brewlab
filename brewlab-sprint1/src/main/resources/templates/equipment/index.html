@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body class="immersion module-equipos">
+<a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+<header th:replace="~{fragments/layout :: labHeader('equipos')}"></header>
+
+<main id="contenido-principal" class="lab-main">
+  <div th:replace="~{fragments/layout :: flashBanner}"></div>
+
+  <header th:replace="~{fragments/layout :: moduleHeading(
+      '03 / BANCO DE CALIBRACIÓN',
+      'Equipos y agua',
+      'Prepare sus instrumentos. Documente el agua y las condiciones de cada extracción.',
+      'form-eq',
+      'Registrar equipo')}">
+  </header>
+
+  <div class="calibration-bench">
+    <section class="surface-card" aria-labelledby="eq-heading">
+      <div class="card-header">
+        <div>
+          <h2 id="eq-heading">Equipos e instrumentos</h2>
+          <p class="field-hint" style="margin-bottom:0;">
+            Molinos, drippers/métodos, filtros, hervidores, balanzas y refractómetros propios del usuario.
+          </p>
+        </div>
+      </div>
+
+      <div th:if="${#lists.isEmpty(equipmentList)}" class="empty-state" style="margin-bottom:1rem;">
+        <p style="margin:0; font-size:0.86rem; color: var(--text-secondary);">
+          Aún no hay equipos registrados. Registra tu molino o método abajo.
+        </p>
+      </div>
+
+      <div th:unless="${#lists.isEmpty(equipmentList)}" class="table-wrap" style="margin-bottom:1rem;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Tipo</th>
+              <th>Nombre / Marca y Modelo</th>
+              <th>Escala / Detalles</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="equip : ${equipmentList}">
+              <td>
+                <span class="badge badge-planned" th:text="${equip.typeLabel}">Molino</span>
+                <span th:if="${equip.demo}" class="badge badge-demo">[DEMO]</span>
+              </td>
+              <td>
+                <div style="font-weight:600;" th:text="${equip.name}">Nombre</div>
+                <div class="field-hint">
+                  <span th:text="${equip.brand != null ? equip.brand : '—'}">—</span> ·
+                  <span th:text="${equip.model != null ? equip.model : '—'}">—</span>
+                </div>
+              </td>
+              <td>
+                <div th:text="${equip.settingsScale != null ? equip.settingsScale : '—'}">—</div>
+                <div th:if="${equip.notes != null and !#strings.isEmpty(equip.notes)}"
+                     class="field-hint" th:text="${equip.notes}"></div>
+              </td>
+              <td>
+                <div class="cluster">
+                  <a class="btn btn-secondary btn-sm"
+                     th:href="@{/app/equipos(editEquipmentId=${equip.id})} + '#form-eq'">Editar</a>
+                  <form method="post" th:action="@{/app/equipos}" style="display:inline;">
+                    <input type="hidden" name="action" value="deleteEquipment">
+                    <input type="hidden" name="equipmentId" th:value="${equip.id}">
+                    <button type="submit" class="btn btn-ghost btn-sm">Eliminar</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="form-eq"
+          th:text="${editEquipment != null and editEquipment.id != null ? 'Editar equipo: ' + editEquipment.name : 'Registrar equipo'}">
+        Registrar equipo
+      </h3>
+      <form method="post" th:action="@{/app/equipos}" class="stack-md" data-once>
+        <input type="hidden" name="action" value="saveEquipment">
+        <input th:if="${editEquipment != null and editEquipment.id != null}"
+               type="hidden" name="equipmentId" th:value="${editEquipment.id}">
+
+        <div class="form-grid">
+          <div class="field">
+            <label class="field-label" for="eq-type">Tipo de equipo *</label>
+            <select class="input" id="eq-type" name="type" required>
+              <option value="molino" th:selected="${editEquipment != null and editEquipment.type == 'molino'}">Molino</option>
+              <option value="dripper" th:selected="${editEquipment != null and editEquipment.type == 'dripper'}">Método / Dripper</option>
+              <option value="filtro" th:selected="${editEquipment != null and editEquipment.type == 'filtro'}">Filtro</option>
+              <option value="hervidor" th:selected="${editEquipment != null and editEquipment.type == 'hervidor'}">Hervidor</option>
+              <option value="balanza" th:selected="${editEquipment != null and editEquipment.type == 'balanza'}">Balanza</option>
+              <option value="refractometro" th:selected="${editEquipment != null and editEquipment.type == 'refractometro'}">Refractómetro</option>
+              <option value="otro" th:selected="${editEquipment != null and editEquipment.type == 'otro'}">Otro</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="eq-name">Nombre identificativo *</label>
+            <input class="input" id="eq-name" name="name" type="text" required maxlength="160"
+                   th:value="${editEquipment != null ? editEquipment.name : ''}" placeholder="Ej. Comandante C40 MK4">
+            <span class="field-error" th:if="${eqErrors != null and eqErrors.containsKey('name')}"
+                  th:text="${eqErrors.get('name')}"></span>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="eq-brand">Marca</label>
+            <input class="input" id="eq-brand" name="brand" type="text" maxlength="100"
+                   th:value="${editEquipment != null ? editEquipment.brand : ''}" placeholder="Ej. Comandante / Hario">
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="eq-model">Modelo</label>
+            <input class="input" id="eq-model" name="model" type="text" maxlength="120"
+                   th:value="${editEquipment != null ? editEquipment.model : ''}" placeholder="Ej. V60 02 Cerámica">
+          </div>
+
+          <div class="field" style="grid-column: 1 / -1;">
+            <label class="field-label" for="eq-scale">Escala de molienda / precisión / material</label>
+            <input class="input" id="eq-scale" name="settingsScale" type="text" maxlength="140"
+                   th:value="${editEquipment != null ? editEquipment.settingsScale : ''}"
+                   placeholder="Ej. Clics 1–40 (eje estándar) / Precisión 0,1 g">
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="eq-notes">Notas del equipo</label>
+          <textarea class="input" id="eq-notes" name="notes" rows="2"
+                    th:text="${editEquipment != null ? editEquipment.notes : ''}"></textarea>
+        </div>
+
+        <div class="cluster">
+          <button type="submit" class="btn btn-primary btn-sm">Guardar equipo</button>
+          <a th:if="${editEquipment != null}" class="btn btn-ghost btn-sm" th:href="@{/app/equipos}">Cancelar</a>
+        </div>
+      </form>
+    </section>
+
+    <section class="surface-card" aria-labelledby="water-heading">
+      <div class="card-header">
+        <div>
+          <h2 id="water-heading">Perfiles de agua</h2>
+          <p class="field-hint" style="margin-bottom:0;">
+            Registra solo los parámetros medidos o conocidos. La ausencia de dato se conserva como <code>null</code> (—), nunca como 0.
+          </p>
+        </div>
+      </div>
+
+      <div th:if="${#lists.isEmpty(waterProfiles)}" class="empty-state" style="margin-bottom:1rem;">
+        <p style="margin:0; font-size:0.86rem; color: var(--text-secondary);">
+          Sin perfiles de agua registrados.
+        </p>
+      </div>
+
+      <div th:unless="${#lists.isEmpty(waterProfiles)}" class="table-wrap" style="margin-bottom:1rem;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Perfil / Fuente</th>
+              <th class="num">TDS</th>
+              <th class="num">Dureza / Alcalinidad</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="wp : ${waterProfiles}">
+              <td>
+                <div style="font-weight:600;">
+                  <span th:text="${wp.name}">Agua</span>
+                  <span th:if="${wp.demo}" class="badge badge-demo">[DEMO]</span>
+                </div>
+                <div class="field-hint">
+                  Fuente: <span th:text="${wp.source != null ? wp.source : '—'}">—</span>
+                  <span th:if="${wp.minerals != null}" th:text="${' · ' + wp.minerals}"></span>
+                </div>
+              </td>
+              <td class="num" th:text="${wp.tdsDisplay}">—</td>
+              <td class="num">
+                GH: <span th:text="${wp.hardnessDisplay}">—</span><br>
+                KH: <span th:text="${wp.alkalinityDisplay}">—</span>
+              </td>
+              <td>
+                <div class="cluster">
+                  <a class="btn btn-secondary btn-sm"
+                     th:href="@{/app/equipos(editWaterId=${wp.id})} + '#form-water'">Editar</a>
+                  <form method="post" th:action="@{/app/equipos}" style="display:inline;">
+                    <input type="hidden" name="action" value="deleteWater">
+                    <input type="hidden" name="waterId" th:value="${wp.id}">
+                    <button type="submit" class="btn btn-ghost btn-sm">Eliminar</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="form-water"
+          th:text="${editWater != null and editWater.id != null ? 'Editar perfil de agua: ' + editWater.name : 'Registrar perfil de agua'}">
+        Registrar perfil de agua
+      </h3>
+      <form method="post" th:action="@{/app/equipos}" class="stack-md" data-once>
+        <input type="hidden" name="action" value="saveWater">
+        <input th:if="${editWater != null and editWater.id != null}"
+               type="hidden" name="waterId" th:value="${editWater.id}">
+
+        <div class="form-grid">
+          <div class="field">
+            <label class="field-label" for="wp-name">Nombre del perfil *</label>
+            <input class="input" id="wp-name" name="name" type="text" required maxlength="160"
+                   th:value="${editWater != null ? editWater.name : ''}" placeholder="Ej. Agua filtrada laboratorio">
+            <span class="field-error" th:if="${waterErrors != null and waterErrors.containsKey('name')}"
+                  th:text="${waterErrors.get('name')}"></span>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="wp-source">Fuente</label>
+            <input class="input" id="wp-source" name="source" type="text" maxlength="140"
+                   th:value="${editWater != null ? editWater.source : ''}" placeholder="Ej. Ósmosis + remineralización">
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="wp-tds">TDS medido (mg/L o ppm)</label>
+            <input class="input tabular" id="wp-tds" name="tdsPpm" type="number" step="0.1" min="0"
+                   th:value="${editWater != null ? editWater.tdsPpm : ''}" placeholder="Opcional, ej. 85">
+            <span class="field-error" th:if="${waterErrors != null and waterErrors.containsKey('tdsPpm')}"
+                  th:text="${waterErrors.get('tdsPpm')}"></span>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="wp-gh">Dureza total GH (mg/L CaCO₃)</label>
+            <input class="input tabular" id="wp-gh" name="hardnessGh" type="number" step="0.1" min="0"
+                   th:value="${editWater != null ? editWater.hardnessGh : ''}" placeholder="Opcional, ej. 55">
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="wp-kh">Alcalinidad KH (mg/L CaCO₃)</label>
+            <input class="input tabular" id="wp-kh" name="alkalinityKh" type="number" step="0.1" min="0"
+                   th:value="${editWater != null ? editWater.alkalinityKh : ''}" placeholder="Opcional, ej. 30">
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="wp-date">Fecha de medición</label>
+            <input class="input tabular" id="wp-date" name="measuredAt" type="date"
+                   th:value="${editWater != null ? editWater.measuredAt : ''}">
+          </div>
+
+          <div class="field" style="grid-column: 1 / -1;">
+            <label class="field-label" for="wp-minerals">Minerales opcionales (Mg, Ca, Na, HCO₃)</label>
+            <input class="input" id="wp-minerals" name="minerals" type="text" maxlength="240"
+                   th:value="${editWater != null ? editWater.minerals : ''}" placeholder="Opcional, ej. Mg 12 mg/L, Ca 10 mg/L">
+          </div>
+        </div>
+
+        <div class="cluster">
+          <button type="submit" class="btn btn-primary btn-sm">Guardar perfil de agua</button>
+          <a th:if="${editWater != null}" class="btn btn-ghost btn-sm" th:href="@{/app/equipos}">Cancelar</a>
+        </div>
+      </form>
+    </section>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: labFooter}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

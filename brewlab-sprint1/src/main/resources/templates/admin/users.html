@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body class="immersion module-admin-usuarios">
+<a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+<header th:replace="~{fragments/layout :: labHeader('admin-usuarios')}"></header>
+
+<main id="contenido-principal" class="lab-main">
+  <div th:replace="~{fragments/layout :: flashBanner}"></div>
+
+  <header th:replace="~{fragments/layout :: moduleHeading(
+      '04 / CONTROL DE ACCESO Y PERFILES',
+      'Cuentas y perfiles',
+      'Gestione cuentas de prueba, asigne perfiles y consulte el estado general del prototipo.',
+      'crear-cuenta',
+      'Crear cuenta')}">
+  </header>
+
+  <section class="surface-card" aria-labelledby="estado-sistema-heading">
+    <div class="card-header">
+      <div>
+        <h2 id="estado-sistema-heading">Estado general del prototipo</h2>
+        <p class="field-hint" style="margin-bottom:0;">
+          Conteos agregados de la plataforma. Por privacidad y alcance de rol, el Administrador gestiona cuentas pero no altera registros privados de otros usuarios.
+        </p>
+      </div>
+    </div>
+    <div class="grid-4">
+      <div class="surface-card">
+        <div class="field-hint">Cuentas totales / Activas</div>
+        <div class="display-title tabular">
+          <span th:text="${systemSummary.get('totalUsers')}">0</span> /
+          <span th:text="${systemSummary.get('activeUsers')}">0</span>
+        </div>
+      </div>
+      <div class="surface-card">
+        <div class="field-hint">Lotes de café (global)</div>
+        <div class="display-title tabular" th:text="${systemSummary.get('totalCoffeeLots')}">0</div>
+      </div>
+      <div class="surface-card">
+        <div class="field-hint">Lotes de tostión (global)</div>
+        <div class="display-title tabular" th:text="${systemSummary.get('totalRoastBatches')}">0</div>
+      </div>
+      <div class="surface-card">
+        <div class="field-hint">Equipos / Perfiles agua</div>
+        <div class="display-title tabular">
+          <span th:text="${systemSummary.get('totalEquipment')}">0</span> /
+          <span th:text="${systemSummary.get('totalWaterProfiles')}">0</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="surface-card" aria-labelledby="lista-usuarios-heading">
+    <div class="card-header">
+      <div>
+        <h2 id="lista-usuarios-heading">Cuentas registradas y control de perfiles</h2>
+        <p class="field-hint" style="margin-bottom:0;">
+          Al desactivar una cuenta se incrementa su <code>token_version</code>, invalidando de inmediato cualquier sesión JWT previa.
+        </p>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Usuario / Correo</th>
+            <th>Perfil</th>
+            <th>Estado</th>
+            <th>Token v.</th>
+            <th>Acciones Administrativas</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="u : ${usersList}">
+            <td>
+              <div style="font-weight:600;">
+                <span th:text="${u.displayName}">Nombre</span>
+                <span th:if="${u.demo}" class="badge badge-demo">[DEMO]</span>
+                <span th:if="${currentUser != null and u.id == currentUser.id}" class="badge badge-planned">Tú</span>
+              </div>
+              <div class="field-hint" th:text="${u.email}">correo@brewlab.co</div>
+            </td>
+            <td>
+              <span class="badge"
+                    th:classappend="${u.admin ? ' badge-estimated' : ' badge-measured'}"
+                    th:text="${u.roleLabel}">Perfil</span>
+            </td>
+            <td>
+              <span th:if="${u.active}" class="badge badge-measured">Activa</span>
+              <span th:unless="${u.active}" class="badge"
+                    style="background:var(--status-error-bg); color:var(--status-error); border-color:#7a444b;">Desactivada</span>
+            </td>
+            <td class="num" th:text="${'v' + u.tokenVersion}">v1</td>
+            <td>
+              <div class="cluster">
+                <form method="post" th:action="@{/app/admin/usuarios}" class="cluster">
+                  <input type="hidden" name="action" value="changeRole">
+                  <input type="hidden" name="userId" th:value="${u.id}">
+                  <select class="input" name="role" style="width:auto; padding:0.25rem 0.5rem;"
+                          th:aria-label="${'Perfil para ' + u.email}">
+                    <option value="USUARIO" th:selected="${u.roleCode == 'USUARIO'}">USUARIO</option>
+                    <option value="ADMIN" th:selected="${u.roleCode == 'ADMIN'}">ADMIN</option>
+                  </select>
+                  <button type="submit" class="btn btn-secondary btn-sm">Aplicar perfil</button>
+                </form>
+
+                <form method="post" th:action="@{/app/admin/usuarios}" style="display:inline;">
+                  <input type="hidden" name="action" value="toggleActive">
+                  <input type="hidden" name="userId" th:value="${u.id}">
+                  <input type="hidden" name="active" th:value="${u.active ? 'false' : 'true'}">
+                  <button type="submit" class="btn btn-sm"
+                          th:classappend="${u.active ? ' btn-ghost' : ' btn-primary'}"
+                          th:text="${u.active ? 'Desactivar' : 'Activar'}">Desactivar</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="surface-card" id="crear-cuenta" aria-labelledby="crear-cuenta-heading">
+    <div class="card-header">
+      <div>
+        <h2 id="crear-cuenta-heading">Crear cuenta de prueba y asignar perfil (HU-03)</h2>
+        <p class="field-hint" style="margin-bottom:0;">
+          Atención Ley 1581 de 2012: utiliza datos ficticios de demostración académica para las cuentas de prueba.
+        </p>
+      </div>
+    </div>
+
+    <form method="post" th:action="@{/app/admin/usuarios}" class="stack-md" data-once>
+      <input type="hidden" name="action" value="createUser">
+
+      <div class="form-grid">
+        <div class="field">
+          <label class="field-label" for="adm-name">Nombre o alias *</label>
+          <input class="input" id="adm-name" name="displayName" type="text" required minlength="2" maxlength="120"
+                 th:value="${formDisplayName}" placeholder="Ej. Barista Prueba">
+          <span class="field-error" th:if="${createErrors != null and createErrors.containsKey('displayName')}"
+                th:text="${createErrors.get('displayName')}"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="adm-email">Correo electrónico *</label>
+          <input class="input" id="adm-email" name="email" type="email" required
+                 th:value="${formEmail}" placeholder="prueba@brewlab.co">
+          <span class="field-error" th:if="${createErrors != null and createErrors.containsKey('email')}"
+                th:text="${createErrors.get('email')}"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="adm-pass">Contraseña inicial (mín. 8 caracteres) *</label>
+          <input class="input" id="adm-pass" name="password" type="password" required minlength="8">
+          <span class="field-error" th:if="${createErrors != null and createErrors.containsKey('password')}"
+                th:text="${createErrors.get('password')}"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="adm-role">Perfil asignado *</label>
+          <select class="input" id="adm-role" name="role" required>
+            <option value="USUARIO" th:selected="${formRole == 'USUARIO'}">Usuario (barista/catador)</option>
+            <option value="ADMIN" th:selected="${formRole == 'ADMIN'}">Administrador</option>
+          </select>
+          <span class="field-error" th:if="${createErrors != null and createErrors.containsKey('role')}"
+                th:text="${createErrors.get('role')}"></span>
+        </div>
+      </div>
+
+      <label class="cluster" style="font-size:0.85rem; cursor:pointer;">
+        <input type="checkbox" name="isDemo" value="true" checked>
+        <span>Marcar como cuenta de demostración académica <code>[DEMO]</code></span>
+      </label>
+
+      <div>
+        <button type="submit" class="btn btn-primary">Crear cuenta de prueba</button>
+      </div>
+    </form>
+  </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: labFooter}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

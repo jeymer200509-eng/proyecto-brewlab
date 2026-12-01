@@ -629,7 +629,14 @@ h1 {
     min-height:5rem;
   }
   .lab-brand {
-    font-size:1.4rem;
+    font-size:1.35rem;
+    min-width:0;
+    flex-shrink:1;
+    gap:.65rem;
+  }
+  .brand-caption {
+    font-size:.5rem;
+    letter-spacing:.12em;
   }
   .account-name {
     display:none;
@@ -666,7 +673,8 @@ h1 {
     font-size:.54rem;
   }
   h1 {
-    font-size:2.65rem;
+    font-size:clamp(1.95rem, 10.2vw, 2.65rem);
+    overflow-wrap:break-word;
   }
   .station-intro {
     font-size:.83rem;
@@ -675,6 +683,7 @@ h1 {
     grid-column:1;
     grid-row:2;
     margin:0;
+    width:100%;
     max-width:320px;
     justify-self:center;
   }
