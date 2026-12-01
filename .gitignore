@@ -8,7 +8,9 @@
 /WEB-INF/config/brewlab.properties
 /WEB-INF/data/
 /data/
-**/data/
+/brewlab-sprint1/data/
+/brewlab-sprint2/data/
+/brewlab-sprint3/data/
 *.mv.db
 *.lock.db
 *.trace.db
