@@ -59,6 +59,7 @@ public class SecurityConfig {
                     .authenticationEntryPoint((request, response, authException) -> {
                         ResponseCookie clear = ResponseCookie.from(JwtService.COOKIE_NAME, "")
                                 .httpOnly(true)
+                                .secure(request.isSecure())
                                 .sameSite("Strict")
                                 .path("/")
                                 .maxAge(0)
