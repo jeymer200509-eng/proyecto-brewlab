@@ -37,26 +37,8 @@ docker compose up --build -d
 
 ---
 
-## 2. Requisitos e Instalación
 
-### Requisitos
-- **Java JDK:** JDK 8 o superior (probado con JDK 25 compilando con `--release 8` para máxima compatibilidad con Apache Tomcat 8.5).
-- **Servidor de aplicaciones:** Apache Tomcat 8.5.x (incluido en `C:\xampp\tomcat`).
-- **Base de datos relacional:** MySQL Server 9.5 (opcionalmente aprovisionado con `db/setup.sql`; si no está activo, la aplicación utiliza automáticamente la base relacional SQL local en `WEB-INF/data/brewlab_db`).
-
-### Configuración inicial
-1. Generar secretos criptográficos locales (`brewlab.properties` y `db/setup.local.sql`):
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\scripts\setup-local.ps1
-   ```
-2. *(Opcional)* Si deseas usar el servidor MySQL 9.5 externo en lugar de la base SQL embebida en disco, ejecuta como administrador de MySQL:
-   ```powershell
-   & "C:\Program Files\MySQL\MySQL Server 9.5\bin\mysql.exe" -u root -p < .\db\setup.local.sql
-   ```
-
----
-
-## 3. Comandos de Compilación y Pruebas
+## 2. Comandos de Compilación y Pruebas
 
 El repositorio incluye **Maven Wrapper** (`mvnw.cmd`), por lo que no requiere instalar Maven globalmente:
 
