@@ -6,11 +6,6 @@ Interfaz científica para todos los módulos. Inicio local con Java 21 y Tomcat 
 docker compose up --build -d
 ```
 
-Abrir **http://localhost:8080**. Configuración y datos persisten en volúmenes locales.
-Consulte [ejecución local](docs/LOCAL_SERVER.md), [sistema de diseño](docs/SCIENTIFIC_IMMERSION.md) y [validación](docs/DASHBOARD_REVIEW.md).
-
-La arquitectura sigue siendo Servlets/JSP + JWT + JDBC + MySQL/H2; no se ha migrado a Spring/Thymeleaf/PostgreSQL.
-
 ## Documentación de la base funcional (V1.0)
 
 > **Aviso de marca:** *BrewLab* se utiliza exclusivamente como nombre de trabajo interno para este proyecto técnico. No se asume su disponibilidad legal ni registral.
@@ -167,3 +162,7 @@ Todas las pruebas se ejecutan con `.\mvnw.cmd test` sobre una base relacional li
    - Comparador `SessionComparison` (detección de 1 variable cambiada vs. advertencia metodológica de múltiples variables simultáneas), motor de reglas `RuleRecommendationEngine` (`R-01` a `R-05`) y flujo completo de `Experiment` + `ExperimentTrial`.
 8. `BackupAndFullCycleTest` (1 test):
    - Recorrido vertical completo (CA-01 a CA-12), exportación JSON con `schemaVersion`, rechazo de JSON corrupto o con versión incompatible sin alterar los datos actuales, exportación CSV con celdas `null` vacías y restauración íntegra.
+
+
+<img width="1347" height="597" alt="image" src="https://github.com/user-attachments/assets/1e6cfff5-988d-4d58-8337-9dc12112ed05" />
+<img width="1346" height="594" alt="image" src="https://github.com/user-attachments/assets/f4b64620-37e3-44f1-94cf-467f2ced2b7c" />
