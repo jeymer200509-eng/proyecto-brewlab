@@ -146,9 +146,12 @@ public class JwtService {
             return randomBytes;
         }
         try {
-            return Base64.getDecoder().decode(secret.trim());
-        } catch (IllegalArgumentException e) {
-            return secret.trim().getBytes(StandardCharsets.UTF_8);
+            byte[] decoded = Base64.getDecoder().decode(secret.trim());
+            if (decoded.length >= 32) {
+                return decoded;
+            }
+        } catch (IllegalArgumentException ignored) {
         }
+        return secret.trim().getBytes(StandardCharsets.UTF_8);
     }
 }

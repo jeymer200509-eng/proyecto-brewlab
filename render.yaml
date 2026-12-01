@@ -1,0 +1,32 @@
+# Render Blueprint — BrewLab v1.0.0 (Sprint 3 Final)
+# Aprovisiona PostgreSQL gestionado (plan free) + servicio web Docker Java 21 (brewlab-sprint3)
+# Sin archivos .sql ni .db incrustados en el proyecto: las 15 tablas se crean externamente via psql.
+
+databases:
+  - name: brewlab-db
+    plan: free
+    region: oregon
+    databaseName: brewlab_sprint3
+    user: brewlab_user
+
+services:
+  - type: web
+    name: brewlab
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: brewlab-sprint3
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: brewlab-db
+          property: connectionString
+      - key: BREWLAB_JWT_SECRET
+        generateValue: true
+      - key: BREWLAB_THYMELEAF_CACHE
+        value: "true"
+      - key: BREWLAB_DB_POOL_SIZE
+        value: "5"
