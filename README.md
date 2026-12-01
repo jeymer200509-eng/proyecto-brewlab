@@ -165,4 +165,15 @@ Todas las pruebas se ejecutan con `.\mvnw.cmd test` sobre una base relacional li
 
 
 <img width="1347" height="597" alt="image" src="https://github.com/user-attachments/assets/1e6cfff5-988d-4d58-8337-9dc12112ed05" />
-<img width="1346" height="594" alt="image" src="https://github.com/user-attachments/assets/f4b64620-37e3-44f1-94cf-467f2ced2b7c" />
+<img width="1346" height="594" alt="image" src="https://github.com/user-attachments/assets/8e1c4287-9b16-4f2f-bfe0-20ac4540e62c" />
+<img width="1347" height="595" alt="image" src="https://github.com/user-attachments/assets/64b0d5a5-148d-42aa-b239-49b4cec32c18" />
+<img width="1348" height="594" alt="image" src="https://github.com/user-attachments/assets/ea79f5fe-4747-49ef-8768-bfe27fd06603" />
+<img width="1346" height="595" alt="image" src="https://github.com/user-attachments/assets/be1f6cf8-2fdd-4617-8a9a-3118b184f769" />
+<img width="1345" height="593" alt="image" src="https://github.com/user-attachments/assets/ac47f420-1c05-4008-9d68-4c043e7444a4" />
+<img width="1329" height="593" alt="image" src="https://github.com/user-attachments/assets/028632d7-e5a7-465f-94a4-161e9484b197" />
+<img width="1337" height="590" alt="image" src="https://github.com/user-attachments/assets/9fcfa36f-f39d-4a99-91c4-26994903db44" />
+<img width="1341" height="585" alt="image" src="https://github.com/user-attachments/assets/897f1466-ada1-4448-9a86-2223192dfe38" />
+<img width="1334" height="592" alt="image" src="https://github.com/user-attachments/assets/6b0a96e9-66c7-46d0-afd3-8dce48cdc0cf" />
+
+
+
